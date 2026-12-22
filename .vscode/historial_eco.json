@@ -1,16 +1,5 @@
 [
   {
-    "fecha": "2026-12-17 20:10",
-    "role": "user",
-    "content": "que día es hoy"
-  },
-  {
-    "fecha": "2026-12-17 20:10",
-    "role": "assistant",
-    "content": "Hoy es jueves 17 de diciembre de 2026",
-    "cara": "TRISTE"
-  },
-  {
     "fecha": "2026-12-17 20:11",
     "role": "user",
     "content": "¿Cuántos falta para la navidad?"
@@ -163,5 +152,16 @@
     "role": "assistant",
     "content": "El microcontrolador Raspberry Pi Pico 2 es un procesador con capacidad de ejecución en tiempo real, lo que me permite manejar tareas complejas sin necesidad del software Python",
     "cara": "MOTIVADO"
+  },
+  {
+    "fecha": "2026-12-19 10:32",
+    "role": "user",
+    "content": "como te llamas"
+  },
+  {
+    "fecha": "2026-12-19 10:32",
+    "role": "assistant",
+    "content": "Soy Eco",
+    "cara": "TRISTE"
   }
 ]
