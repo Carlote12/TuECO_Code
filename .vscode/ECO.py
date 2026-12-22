@@ -3,11 +3,11 @@ import io
 import json
 import os
 import queue
-import random
 import threading
 import time
 import urllib.request
-from datetime import datetime
+import webbrowser
+from datetime import date, datetime
 
 os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
 
@@ -18,26 +18,19 @@ import serial
 import serial.tools.list_ports
 import sounddevice as sd
 from faster_whisper import WhisperModel
+from flask import Flask, jsonify, request, send_from_directory
 
-# Configuración general de Eco
 MODELO_OLLAMA = "llama3.2:3b"
 VOZ_ECO = "es-AR-TomasNeural"
 UMBRAL_SACUDIDA = 15000
-SEGUNDOS_INICIATIVA = 180  
-
+UMBRAL_LUZ_GENERAL = 42000  # valor fijo para no calibrar siempre
 
 MAX_GUARDADO = 30
 MENSAJES_A_IA = 6
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ARCHIVO_HISTORIAL = os.path.join(BASE_DIR, "historial_eco.json")
-CARPETA_MUSICA = os.path.join(BASE_DIR, "musica")
-os.makedirs(CARPETA_MUSICA, exist_ok=True)
-
-
-CIUDAD = "Villa Carlos Paz"
-LATITUD = -31.42
-LONGITUD = -64.50
-ZONA_HORARIA = "America/Argentina/Cordoba"
+ARCHIVO_CALENDARIO = os.path.join(BASE_DIR, "calendario_eco.json")
 
 CARAS_IA = [
     "TIERNO",
@@ -49,19 +42,21 @@ CARAS_IA = [
     "CARINOSO",
 ]
 
+# Pines Pico 2: OLED y MPU en GP4/GP5 | Audio GP10/11/12 | LDR GP26 | Botones GP13/14/15
 PROGRAMA = """
 import sys, select, math, struct, framebuf, micropython
 from machine import Pin, ADC, I2C, I2S
 from time import sleep, ticks_ms, ticks_diff, ticks_add
 
-UMBRAL = __UMBRAL__
+UMBRAL_SAC = __UMBRAL_SAC__
+UMBRAL_LUZ = __UMBRAL_LUZ__
+MARGEN_LUZ = 3000
 DURACION_SUSTO_MS = 3500
 LIMITE_VOZ_MS = 15000
 
 luz = ADC(26)
 i2c = I2C(0, sda=Pin(4), scl=Pin(5), freq=400000)
 
-# Leo el estado en reposo de cada botón al arrancar para que funcionen sin importar si son pull-up o pull-down
 b1 = Pin(13, Pin.IN)
 b2 = Pin(14, Pin.IN)
 b3 = Pin(15, Pin.IN)
@@ -72,14 +67,12 @@ audio = I2S(0, sck=Pin(10), ws=Pin(11), sd=Pin(12),
             mode=I2S.TX, bits=16, format=I2S.MONO, rate=16000, ibuf=8192)
 silencio = bytearray(512)
 
-# Despierto el giroscopio MPU-6050
 hay_mpu = True
 try:
     i2c.writeto_mem(0x68, 0x6B, b"\\x00")
 except Exception:
     hay_mpu = False
 
-# Inicializo la pantalla OLED SSD1306 de 128x64
 buf_oled = bytearray(128 * 8)
 fb = framebuf.FrameBuffer(buf_oled, 128, 64, framebuf.MONO_VLSB)
 hay_oled = True
@@ -103,7 +96,6 @@ def mostrar_oled():
     except Exception:
         pass
 
-# Actualiza solo la franja de la boca para que la sincronización labial sea rápida y no trabe el audio
 def mostrar_boca():
     if not hay_oled:
         return
@@ -115,7 +107,6 @@ def mostrar_boca():
     except Exception:
         pass
 
-# Formas geométricas básicas para dibujar las caras y animaciones
 def rrect(x, y, w, h, r, c=1):
     fb.fill_rect(x + r, y, w - 2 * r, h, c)
     fb.fill_rect(x, y + r, w, h - 2 * r, c)
@@ -167,8 +158,7 @@ def tri(xt, yt, xi, xd, yb):
             x1, x2 = x2, x1
         fb.hline(x1, y, x2 - x1 + 1, 1)
 
-# Genera pitidos simples por el parlante para feedback de botones y juegos
-def tono(freq=660, dur=0.07, amp=5000):
+def tono(freq=660, dur=0.07, amp=4500):
     m = 16000 // freq
     ciclo = bytearray(m * 2)
     for i in range(m):
@@ -177,7 +167,6 @@ def tono(freq=660, dur=0.07, amp=5000):
         audio.write(ciclo)
     audio.write(silencio)
 
-# Dibuja 4 niveles de apertura de boca según el volumen de la voz
 def boca_hablando(nivel):
     if not hay_oled:
         return
@@ -447,120 +436,16 @@ def anim_scooba():
         tono(freq, 0.10)
         sleep(0.05)
 
-# Coreografías para cuando reproduce canciones desde la carpeta musica
-def frame_baile(estilo, idx):
-    if not hay_oled:
-        return
-    if estilo == "SCOOBA":
-        frame_scooba(idx)
-        return
-    fb.fill(0)
-    f = idx % 8
-
-    if estilo == "GANGNAM":
-        sw = (-6, 0, 6, 0, -4, 4, -4, 4)[f]
-        by = (0, 4, 0, 4, 0, 3, 0, 3)[f]
-        cx = 64 + sw
-        rrect(cx - 22, 10 + by, 44, 28, 7, 1)
-        fb.fill_rect(cx - 18, 17 + by, 15, 8, 0)
-        fb.fill_rect(cx + 3, 17 + by, 15, 8, 0)
-        fb.hline(cx - 3, 20 + by, 6, 0)
-        arco(cx, 31 + by, 5, 2, False, 0)
-        rrect(cx - 12, 39 + by, 24, 16, 5, 1)
-        if f < 4:
-            rrect(cx - 10, 43 + by, 20, 6, 2, 0)
-            rrect(cx - 8, 44 + by, 16, 4, 1, 1)
-        else:
-            lx = cx + (24 if f % 2 == 0 else 18)
-            fb.vline(cx + 15, 14 + by, 28, 1)
-            fb.vline(cx + 16, 14 + by, 28, 1)
-            circ(lx, 10 + by, 5, 1)
-            circ(lx, 10 + by, 3, 0)
-        chispa(12, 14 if f % 2 == 0 else 24, 2)
-        chispa(114, 24 if f % 2 == 0 else 14, 2)
-        mostrar_oled()
-        return
-
-    if estilo == "MACARENA":
-        cx = 64 + (-4 if f == 6 else (4 if f == 7 else 0))
-        by = 2 if f in (6, 7) else 0
-        rrect(cx - 16, 8 + by, 32, 22, 6, 1)
-        arco(cx - 7, 19 + by, 4, 2, True, 0)
-        arco(cx + 7, 19 + by, 4, 2, True, 0)
-        arco(cx, 23 + by, 4, 2, False, 0)
-        rrect(cx - 10, 31 + by, 20, 24, 5, 1)
-        if f == 0:
-            fb.fill_rect(cx + 10, 34, 18, 4, 1)
-            fb.fill_rect(cx - 14, 34, 4, 14, 1)
-        elif f == 1:
-            fb.fill_rect(cx + 10, 34, 18, 4, 1)
-            fb.fill_rect(cx - 28, 34, 18, 4, 1)
-        elif f == 2:
-            fb.fill_rect(cx - 28, 34, 18, 4, 1)
-            fb.fill_rect(cx - 6, 34, 16, 4, 0)
-            fb.fill_rect(cx - 4, 35, 12, 2, 1)
-        elif f == 3:
-            fb.fill_rect(cx - 8, 34, 16, 6, 0)
-            fb.hline(cx - 7, 35, 14, 1)
-            fb.hline(cx - 7, 38, 14, 1)
-        elif f == 4:
-            fb.fill_rect(cx - 22, 14, 6, 18, 1)
-            fb.fill_rect(cx + 16, 14, 6, 18, 1)
-        elif f == 5:
-            fb.fill_rect(cx - 18, 40, 8, 4, 1)
-            fb.fill_rect(cx + 10, 40, 8, 4, 1)
-            fb.fill_rect(cx - 18, 34, 4, 10, 1)
-            fb.fill_rect(cx + 14, 34, 4, 10, 1)
-        else:
-            fb.fill_rect(cx - 22, 26 + by, 12, 4, 1)
-            fb.fill_rect(cx + 10, 26 + by, 12, 4, 1)
-            chispa(16, 14, 2)
-            chispa(112, 14, 2)
-        mostrar_oled()
-        return
-
-    # Baile por defecto: Eco con auriculares y balanceo suave
-    sw = (-6, -4, 0, 4, 6, 4, 0, -4)[f]
-    by = (0, 2, 3, 2, 0, 2, 3, 2)[f]
-    cx = 64 + sw
-    arco(cx, 28 + by, 30, 3, True, 1)
-    rrect(cx - 35, 22 + by, 8, 18, 3, 1)
-    rrect(cx + 27, 22 + by, 8, 18, 3, 1)
-    arco(cx - 13, 33 + by, 9, 3, True, 1)
-    arco(cx + 13, 33 + by, 9, 3, True, 1)
-    arco(cx, 38 + by, 6, 2, False, 1)
-    fb.fill_rect(cx - 22, 42 + by, 6, 2, 1)
-    fb.fill_rect(cx + 16, 42 + by, 6, 2, 1)
-    ny1 = 16 + (f % 4) * 3
-    ny2 = 26 - (f % 4) * 3
-    circ(12, ny1, 2)
-    fb.vline(14, ny1 - 8, 9, 1)
-    fb.fill_rect(14, ny1 - 8, 5, 2, 1)
-    circ(112, ny2, 2)
-    fb.vline(114, ny2 - 8, 9, 1)
-    fb.fill_rect(114, ny2 - 8, 5, 2, 1)
-    chispa(20, 48 if f % 2 == 0 else 42, 1)
-    chispa(108, 42 if f % 2 == 0 else 48, 1)
-    mostrar_oled()
-
-# Recibe bloques de 200 bytes por USB y los manda al parlante I2S
-def recibir_audio(total, estilo=""):
-    micropython.kbd_intr(-1)  # Desactivo Ctrl+C temporalmente porque el audio binario puede contener el byte 0x03
+def recibir_audio(total):
+    micropython.kbd_intr(-1)  # evita que un byte 0x03 del audio corte el programa
     rest = total
     ult_anim = ticks_ms()
     amp_max = 0
     niv_ant = -1
-    paso = 0
-    espera = 450 if estilo else 2000
     try:
-        if estilo:
-            frame_baile(estilo, 0)
         print("E:OK")
         while rest > 0:
-            if estilo and (b1.value() != rep1 or b2.value() != rep2 or b3.value() != rep3):
-                print("E:STOP_MUSICA")
-                break
-            if not poll.poll(espera):
+            if not poll.poll(2000):
                 break
             datos = sys.stdin.buffer.read(200 if rest > 200 else rest)
             if not datos:
@@ -571,23 +456,17 @@ def recibir_audio(total, estilo=""):
             buf = bytearray(datos)
             if len(buf) >= 2 and len(buf) % 2 == 0:
                 ahora = ticks_ms()
-                if estilo:
-                    if ticks_diff(ahora, ult_anim) >= 180:
-                        paso += 1
-                        frame_baile(estilo, paso)
-                        ult_anim = ahora
-                else:
-                    for i in range(0, len(buf) - 1, 20):
-                        v = abs(struct.unpack_from("<h", buf, i)[0])
-                        if v > amp_max:
-                            amp_max = v
-                    if ticks_diff(ahora, ult_anim) >= 75:
-                        niv = 0 if amp_max < 1200 else (1 if amp_max < 4500 else (2 if amp_max < 10000 else 3))
-                        if niv != niv_ant:
-                            boca_hablando(niv)
-                            niv_ant = niv
-                        amp_max = 0
-                        ult_anim = ahora
+                for i in range(0, len(buf) - 1, 20):
+                    v = abs(struct.unpack_from("<h", buf, i)[0])
+                    if v > amp_max:
+                        amp_max = v
+                if ticks_diff(ahora, ult_anim) >= 75:
+                    niv = 0 if amp_max < 1200 else (1 if amp_max < 4500 else (2 if amp_max < 10000 else 3))
+                    if niv != niv_ant:
+                        boca_hablando(niv)
+                        niv_ant = niv
+                    amp_max = 0
+                    ult_anim = ahora
                 I2S.shift(buf=buf, bits=16, shift=0)
                 audio.write(buf)
     finally:
@@ -608,6 +487,9 @@ ultimo_susto = ticks_ms()
 en_susto = False
 inicio_susto = 0
 cara_base = "TIERNO"
+cara_despierto = "TIERNO"
+auto_luz = True
+esta_oscuro = False
 ox_ant = oy_ant = 99
 ref_x, ref_y, ref_z = (0, 0, 16384)
 if hay_mpu:
@@ -618,6 +500,7 @@ if hay_mpu:
 
 b1_act = b1_fin = False
 b1_ini = b1_ult = 0
+pensando_desde = 0
 b2_ant = False
 b2_ult = 0
 taps_b2 = []
@@ -628,9 +511,10 @@ b3_ult = clicks_b3 = 0
 vuelta = 0
 
 dibujar_cara(cara_base)
+for f, d in ((523, 0.06), (659, 0.06), (784, 0.09)):
+    tono(f, d)
 print("E:LISTO:MPU=" + ("1" if hay_mpu else "0") + ":OLED=" + ("1" if hay_oled else "0"))
 
-# Bucle principal de la Pico 2: escucha a la PC, revisa los 3 botones y lee sensores
 while True:
     ahora = ticks_ms()
 
@@ -638,36 +522,26 @@ while True:
         m = sys.stdin.readline().strip().upper()
         if m.startswith("HABLAR:"):
             en_susto = en_carino = False
+            pensando_desde = 0
             try:
-                recibir_audio(int(m[7:]), "")
+                recibir_audio(int(m[7:]))
             except Exception:
                 print("E:FIN_AUDIO")
-        elif m.startswith("MUSICA:"):
-            en_susto = en_carino = False
-            try:
-                partes = m.split(":")
-                recibir_audio(int(partes[2]), partes[1])
-            except Exception:
-                print("E:FIN_AUDIO")
-            sleep(0.25)
         elif m.startswith("CARA:"):
             cara_base = m[5:]
+            if cara_base != "DORMIDO":
+                cara_despierto = cara_base
             en_susto = en_carino = False
+            pensando_desde = 0
             dibujar_cara(cara_base)
-        elif m == "ECO":
-            en_susto = en_carino = False
-            dibujar_cara("FELIZ")
-            for f, d in ((523, 0.08), (659, 0.08), (784, 0.12)):
-                tono(f, d)
-            dibujar_cara(cara_base)
-        elif m == "SUSTO":
-            en_susto = True
-            en_carino = False
-            ox_ant = oy_ant = 99
-            dibujar_cara("ASUSTADO", 0, 0)
-            for f in (900, 600, 900):
-                tono(f, 0.05)
-            inicio_susto = ticks_ms()
+        elif m == "AUTO_LUZ:1":
+            auto_luz = True
+        elif m == "AUTO_LUZ:0":
+            auto_luz = False
+            if esta_oscuro:
+                esta_oscuro = False
+                cara_base = cara_despierto
+                dibujar_cara(cara_base)
         elif m == "DORMIR":
             cara_base = "DORMIDO"
             en_susto = en_carino = False
@@ -675,19 +549,26 @@ while True:
             tono(440, 0.10)
             tono(330, 0.16)
         elif m == "DESPERTAR":
+            cara_base = cara_despierto
             en_susto = en_carino = False
+            dibujar_cara(cara_base)
             tono(440, 0.07)
             tono(660, 0.09)
         anterior = None
 
-    # Botón azul (GP13): mantener apretado para hablar
+    # si lo usan con bateria y tocan el boton azul, vuelve solo a la cara normal
+    if pensando_desde and ticks_diff(ahora, pensando_desde) > 5000:
+        pensando_desde = 0
+        dibujar_cara(cara_base)
+
     p1 = (b1.value() != rep1)
     if p1 and not b1_act and not b1_fin and ticks_diff(ahora, b1_ult) > 120:
         b1_act = True
         b1_ini = ahora
         en_susto = en_carino = False
+        pensando_desde = 0
         if cara_base == "DORMIDO":
-            cara_base = "TIERNO"
+            cara_base = cara_despierto
         print("E:BTN1_DOWN")
         dibujar_cara("ESCUCHANDO")
         tono(880, 0.04)
@@ -703,6 +584,7 @@ while True:
         if b1_act:
             b1_act = False
             b1_ult = ahora
+            pensando_desde = ahora
             print("E:BTN1_UP")
             dibujar_cara("PENSATIVO")
             tono(660, 0.04)
@@ -711,13 +593,13 @@ while True:
             b1_ult = ahora
 
     if not b1_act:
-        # Botón verde (GP14): cariños (5 seguidos = vómito)
         p2 = (b2.value() != rep2)
         if p2 and not b2_ant and ticks_diff(ahora, b2_ult) > 120:
             b2_ult = ahora
             en_susto = False
+            pensando_desde = 0
             if cara_base == "DORMIDO":
-                cara_base = "TIERNO"
+                cara_base = cara_despierto
             taps_b2 = [t for t in taps_b2 if ticks_diff(ahora, t) < 4500]
             taps_b2.append(ahora)
             if len(taps_b2) >= 5:
@@ -747,7 +629,6 @@ while True:
                 carino_ft = ahora
                 frame_carino(carino_paso)
 
-        # Botón negro (GP15): 1 toque = pelota | 2 toques = baile Scooba
         p3 = (b3.value() != rep3)
         if p3 and not b3_ant and ticks_diff(ahora, b3_ult) > 90:
             b3_ult = ahora
@@ -755,8 +636,9 @@ while True:
             if clicks_b3 >= 2:
                 clicks_b3 = 0
                 en_susto = en_carino = False
+                pensando_desde = 0
                 if cara_base == "DORMIDO":
-                    cara_base = "TIERNO"
+                    cara_base = cara_despierto
                 print("E:BAILE")
                 anim_scooba()
                 dibujar_cara(cara_base)
@@ -766,33 +648,40 @@ while True:
         if clicks_b3 == 1 and ticks_diff(ahora, b3_ult) > 220:
             clicks_b3 = 0
             en_susto = en_carino = False
+            pensando_desde = 0
             if cara_base == "DORMIDO":
-                cara_base = "TIERNO"
+                cara_base = cara_despierto
             print("E:PELOTA")
             anim_pelota()
             dibujar_cara(cara_base)
             anterior = None
 
-    # Lectura del giroscopio para detectar sacudidas
     if hay_mpu and not b1_act:
         try:
             x, y, z = leer_mov()
             cambio = 0
             if anterior is not None:
                 cambio = abs(x - anterior[0]) + abs(y - anterior[1]) + abs(z - anterior[2])
-                if not en_susto and cambio > UMBRAL and ticks_diff(ahora, ultimo_susto) > 1500:
-                    print("E:SACUDIDA")
+                if not en_susto and cambio > UMBRAL_SAC and ticks_diff(ahora, ultimo_susto) > 1500:
+                    en_susto = True
+                    en_carino = False
+                    ox_ant = oy_ant = 99
                     ultimo_susto = ahora
+                    inicio_susto = ahora
+                    print("E:SACUDIDA")
+                    dibujar_cara("ASUSTADO", 0, 0)
+                    for f in (900, 600, 900):
+                        tono(f, 0.05)
             anterior = (x, y, z)
             if en_susto:
-                if cambio > UMBRAL // 3:
+                if cambio > UMBRAL_SAC // 3:
                     inicio_susto = ahora
                 ox = max(-6, min(6, (x - ref_x) // 1300))
                 oy = max(-7, min(7, ((y - ref_y) + (z - ref_z) // 2) // 1300))
                 if ox != ox_ant or oy != oy_ant:
                     dibujar_cara("ASUSTADO", ox, oy)
                     ox_ant, oy_ant = ox, oy
-            elif vuelta % 40 == 0 and cambio < UMBRAL // 4:
+            elif vuelta % 40 == 0 and cambio < UMBRAL_SAC // 4:
                 ref_x = (ref_x * 7 + x) // 8
                 ref_y = (ref_y * 7 + y) // 8
                 ref_z = (ref_z * 7 + z) // 8
@@ -804,151 +693,188 @@ while True:
         dibujar_cara(cara_base)
 
     vuelta += 1
-    if vuelta % 20 == 0:
-        print("L:" + str(luz.read_u16()))
+    if vuelta % 30 == 0:
+        v_luz = luz.read_u16()
+        if auto_luz and not b1_act and not en_susto and not en_carino:
+            if not esta_oscuro and v_luz > UMBRAL_LUZ + MARGEN_LUZ:
+                esta_oscuro = True
+                cara_base = "DORMIDO"
+                dibujar_cara("DORMIDO")
+                tono(440, 0.10)
+                tono(330, 0.16)
+                print("E:OSCURO:1")
+            elif esta_oscuro and v_luz < UMBRAL_LUZ - MARGEN_LUZ:
+                esta_oscuro = False
+                cara_base = cara_despierto
+                dibujar_cara(cara_base)
+                tono(440, 0.07)
+                tono(660, 0.09)
+                print("E:OSCURO:0")
     sleep(0.01)
-""".replace("__UMBRAL__", str(UMBRAL_SACUDIDA))
+""".replace("__UMBRAL_SAC__", str(UMBRAL_SACUDIDA)).replace("__UMBRAL_LUZ__", str(UMBRAL_LUZ_GENERAL))
 
-estado = {
-    "valor": None,
-    "oscuro": None,
-    "limite": None,
-    "oscuro_alto": True,
-    "margen": 0,
-    "sacudida": 0.0,
-    "ultima_cara_ia": "TIERNO",
-    "ultimo_juego": None,
-    "hora_juego": 0.0,
-    "modo_jueces": False,
-}
-corriendo = True
-hablando = False
-grabando = False
-candado = threading.Lock()
+app = Flask(__name__)
+
+pico = None
+stream_audio = None
+modelo_whisper = None
+candado_serial = threading.Lock()
+candado_datos = threading.Lock()
 ok_audio = threading.Event()
 fin_audio = threading.Event()
-parar_musica = threading.Event()
 cola_eventos = queue.Queue()
 
-FRASES_ESPONTANEAS = [
-    "¿Todo bien por ahí? Cuando quieras seguimos estudiando.",
-    "Qué silencio... ¿Venís bien con lo que estás haciendo o te doy una mano?",
-    "Acordate de tomar un poco de agua y estirar la espalda si llevás rato sentado.",
-    "¿Cómo va todo? Acá estoy listo si querés repasar algún tema.",
-    "Si estás trabado con algo, preguntame tranqui y lo vemos paso a paso.",
-]
-
-
-def buscar_microfono_interno():
-    excluir = ("mezcla", "stereo mix", "loopback", "wave", "asignador", "mapper")
-    claves_mic = ("mic", "matriz", "array")
-    host_def = sd.default.hostapi
-    dispositivos = sd.query_devices()
-
-    for solo_host_def in (True, False):
-        for idx, d in enumerate(dispositivos):
-            if d["max_input_channels"] <= 0:
-                continue
-            if solo_host_def and d["hostapi"] != host_def:
-                continue
-            nombre = d["name"].lower()
-            if any(e in nombre for e in excluir):
-                continue
-            if any(c in nombre for c in claves_mic):
-                try:
-                    sd.check_input_settings(device=idx, samplerate=16000, channels=1, dtype="float32")
-                    print(f"Micrófono seleccionado: [{idx}] {d['name']}")
-                    return idx
-                except Exception:
-                    continue
-
-    print("Usando micrófono predeterminado de Windows.")
-    return None
-
-
-def detectar_estilo_baile(texto):
-    low = texto.lower()
-    if "gangnam" in low:
-        return "GANGNAM"
-    if "macarena" in low:
-        return "MACARENA"
-    if "scooba" in low:
-        return "SCOOBA"
-    return "BONITO"
-
-
-# Memoria de conversaciones guardada en JSON
-def cargar_historial():
-    if not os.path.exists(ARCHIVO_HISTORIAL):
-        return []
-    try:
-        with open(ARCHIVO_HISTORIAL, "r", encoding="utf-8") as f:
-            datos = json.load(f)
-        return datos[-MAX_GUARDADO:] if isinstance(datos, list) else []
-    except Exception:
-        return []
-
-
-def guardar_historial():
-    try:
-        with open(ARCHIVO_HISTORIAL, "w", encoding="utf-8") as f:
-            json.dump(historial[-MAX_GUARDADO:], f, ensure_ascii=False, indent=2)
-    except Exception as error:
-        print("Aviso: no pude guardar el historial:", error)
-
-
-historial = cargar_historial()
-
-# Consulta de clima y hora actual para darle contexto a Eco
-CODIGOS_CLIMA = {
-    0: "despejado", 1: "mayormente despejado", 2: "parcialmente nublado",
-    3: "nublado", 45: "con niebla", 48: "con niebla",
-    51: "con llovizna ligera", 53: "con llovizna", 55: "con llovizna fuerte",
-    61: "con lluvia ligera", 63: "con lluvia", 65: "con lluvia fuerte",
-    71: "con nieve ligera", 73: "con nieve", 75: "con nieve fuerte",
-    80: "con chubascos", 81: "con chubascos", 82: "con chubascos fuertes",
-    95: "con tormenta", 96: "con tormenta y granizo", 99: "con tormenta y granizo",
+estado = {
+    "conectado": False,
+    "puerto": None,
+    "oscuro": False,
+    "auto_luz": True,
+    "hablando": False,
+    "grabando": False,
+    "ultimo_evento": "Listo para empezar",
+    "cara": "TIERNO",
 }
-DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
-MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
-         "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
-clima_cache = {"texto": None, "hora": 0.0}
+
+trozos_audio = []
+inicio_grab = 0.0
+corriendo = True
 
 
-def obtener_clima():
-    ahora = time.time()
-    if clima_cache["texto"] and ahora - clima_cache["hora"] < 600:
-        return clima_cache["texto"]
-    url = (
-        f"https://api.open-meteo.com/v1/forecast?latitude={LATITUD}&longitude={LONGITUD}"
-        "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m"
-        f"&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone={ZONA_HORARIA}&forecast_days=1"
-    )
+def cargar_json(ruta, defecto):
+    if not os.path.exists(ruta):
+        return defecto
     try:
-        with urllib.request.urlopen(url, timeout=8) as r:
-            d = json.loads(r.read().decode("utf-8"))
-        c, dia = d["current"], d["daily"]
-        cond = CODIGOS_CLIMA.get(c["weather_code"], "con clima variable")
-        texto = (
-            f"{CIUDAD}: {cond}, {round(c['temperature_2m'])} °C "
-            f"(sensación {round(c['apparent_temperature'])} °C), "
-            f"humedad {c['relative_humidity_2m']}%, viento {round(c['wind_speed_10m'])} km/h. "
-            f"Hoy: mínima {round(dia['temperature_2m_min'][0])} °C, "
-            f"máxima {round(dia['temperature_2m_max'][0])} °C, "
-            f"lluvia {dia['precipitation_probability_max'][0]}%."
-        )
-        clima_cache["texto"], clima_cache["hora"] = texto, ahora
-        return texto
+        with open(ruta, "r", encoding="utf-8") as f:
+            return json.load(f)
     except Exception:
-        return clima_cache["texto"]
+        return defecto
 
 
-def fecha_hora():
-    n = datetime.now()
-    return f"{DIAS[n.weekday()]} {n.day} de {MESES[n.month - 1]} de {n.year}, {n.strftime('%H:%M')}"
+def guardar_json(ruta, datos):
+    with open(ruta, "w", encoding="utf-8") as f:
+        json.dump(datos, f, ensure_ascii=False, indent=2)
 
 
-# Convierte texto a voz (Edge-TTS) y cualquier audio a PCM 16 kHz mono para la Pico 2
+historial = cargar_json(ARCHIVO_HISTORIAL, [])[-MAX_GUARDADO:]
+calendario = cargar_json(ARCHIVO_CALENDARIO, [])
+
+
+def resumen_calendario_para_ia():
+    hoy = date.today()
+    proximas = []
+    for item in sorted(calendario, key=lambda x: x.get("fecha", "")):
+        try:
+            f = datetime.strptime(item["fecha"], "%Y-%m-%d").date()
+            dias = (f - hoy).days
+            if dias >= 0:
+                cuando = "hoy" if dias == 0 else ("mañana" if dias == 1 else f"en {dias} días")
+                proximas.append(f"- {item['materia']} ({item['fecha']}, {cuando}): {item['temas']}")
+        except Exception:
+            continue
+    return "\n".join(proximas) if proximas else "No hay pruebas cargadas todavía."
+
+
+def armar_sistema():
+    hoy_txt = datetime.now().strftime("%d/%m/%Y %H:%M")
+    pruebas_txt = resumen_calendario_para_ia()
+    return (
+        "Sos Eco, un amigo de estudio buena onda que acompaña a Carlo. "
+        "Hablás en español de Argentina (usás vos), de forma simple, concisa y cercana, como un compañero "
+        "que te explica fácil sin sonar robótico ni como una IA. "
+        "Usá palabras cotidianas y respuestas directas (cortas y claras). "
+        "No uses frases armadas como '¡Por supuesto!' ni emojis ni símbolos raros porque a veces se lee en voz alta. "
+        "Ayudá a entender los temas de verdad sin hacer la tarea completa.\n"
+        f"Fecha actual: {hoy_txt}.\n"
+        f"Pruebas agendadas en el calendario:\n{pruebas_txt}\n"
+        "CARAS disponibles: TIERNO, FELIZ, MOTIVADO, PENSATIVO, TRISTE, SORPRENDIDO, CARINOSO.\n"
+        "Respondé siempre en JSON con 'explicacion' y 'cara'."
+    )
+
+
+def preguntar_ia(pregunta):
+    esquema = {
+        "type": "object",
+        "properties": {
+            "explicacion": {"type": "string"},
+            "cara": {"type": "string", "enum": CARAS_IA},
+        },
+        "required": ["explicacion", "cara"],
+    }
+    with candado_datos:
+        mensajes = [{"role": "system", "content": armar_sistema()}]
+        for h in historial[-MENSAJES_A_IA:]:
+            mensajes.append({"role": h["role"], "content": h["content"]})
+        mensajes.append({"role": "user", "content": pregunta})
+
+    datos = {
+        "model": MODELO_OLLAMA,
+        "stream": False,
+        "format": esquema,
+        "options": {"temperature": 0.65, "repeat_penalty": 1.2, "num_ctx": 2048},
+        "messages": mensajes,
+    }
+    req = urllib.request.Request(
+        "http://localhost:11434/api/chat",
+        data=json.dumps(datos).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=120) as r:
+        contenido = json.loads(r.read().decode("utf-8"))["message"]["content"]
+
+    try:
+        d = json.loads(contenido)
+        explicacion = d.get("explicacion", "").strip()
+        cara = str(d.get("cara", "TIERNO")).upper()
+        if cara not in CARAS_IA:
+            cara = "TIERNO"
+    except Exception:
+        explicacion, cara = contenido.strip(), "TIERNO"
+
+    with candado_datos:
+        marca = datetime.now().strftime("%H:%M")
+        historial.append({"hora": marca, "role": "user", "content": pregunta})
+        historial.append({"hora": marca, "role": "assistant", "content": explicacion, "cara": cara})
+        del historial[:-MAX_GUARDADO]
+        guardar_json(ARCHIVO_HISTORIAL, historial)
+
+    estado["cara"] = cara
+    return explicacion, cara
+
+
+def generar_plan_estudio(prueba):
+    hoy = date.today()
+    try:
+        f_prueba = datetime.strptime(prueba["fecha"], "%Y-%m-%d").date()
+        dias = max(1, (f_prueba - hoy).days)
+    except Exception:
+        dias = 3
+
+    prompt = (
+        f"Armá un plan de estudio completo, claro y fácil de seguir para la prueba de {prueba['materia']}.\n"
+        f"Temas que entran: {prueba['temas']}.\n"
+        f"Fecha de la prueba: {prueba['fecha']} (faltan {dias} días).\n"
+        "Reglas: escribí como un amigo que te ayuda a organizarte, con palabras simples y sin vueltas. "
+        "Dividilo por días (Día 1, Día 2, etc., máximo 7 bloques si faltan muchos días), indicando qué estudiar "
+        "cada día, un ejercicio o práctica corta y un consejo útil de repaso."
+    )
+    datos = {
+        "model": MODELO_OLLAMA,
+        "stream": False,
+        "options": {"temperature": 0.6, "num_ctx": 2048},
+        "messages": [
+            {"role": "system", "content": "Sos Eco, un amigo de estudio claro, práctico y conciso. Hablás en español de Argentina (usás vos)."},
+            {"role": "user", "content": prompt},
+        ],
+    }
+    req = urllib.request.Request(
+        "http://localhost:11434/api/chat",
+        data=json.dumps(datos).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return json.loads(r.read().decode("utf-8"))["message"]["content"].strip()
+
+
 async def _generar_mp3(texto):
     mp3 = bytearray()
     async for trozo in edge_tts.Communicate(texto, VOZ_ECO).stream():
@@ -971,75 +897,42 @@ def decodificar_a_pcm(fuente):
     return bytes(pcm)
 
 
-def enviar_pcm(pcm, comando="HABLAR", es_musica=False, cara_al_terminar="TIERNO"):
-    global hablando
-    if not pcm:
+def enviar_pico(texto):
+    if not pico or not estado["conectado"]:
         return
-    hablando = True
-    parar_musica.clear()
     try:
+        with candado_serial:
+            pico.write((texto + "\n").encode("utf-8"))
+    except Exception:
+        estado["conectado"] = False
+
+
+def hablar_en_eco(texto, cara="TIERNO"):
+    if not estado["conectado"] or not texto:
+        return
+    estado["hablando"] = True
+    try:
+        enviar_pico("CARA:" + cara)
+        mp3 = asyncio.run(_generar_mp3(texto))
+        pcm = decodificar_a_pcm(io.BytesIO(mp3))
+        if not pcm:
+            return
         ok_audio.clear()
         fin_audio.clear()
-        enviar(f"{comando}:{len(pcm)}")
+        enviar_pico(f"HABLAR:{len(pcm)}")
         for i in range(0, len(pcm), 200):
-            if es_musica and parar_musica.is_set():
-                break
             if not ok_audio.wait(timeout=2.0):
                 break
             ok_audio.clear()
-            with candado:
+            with candado_serial:
                 pico.write(pcm[i:i + 200])
         fin_audio.wait(timeout=2.0)
+    except Exception as e:
+        print("Aviso de voz:", e)
     finally:
-        hablando = False
-        parar_musica.clear()
-
-    if estado["oscuro"]:
-        enviar("DORMIR")
-    else:
-        time.sleep(0.5)
-        if not estado["oscuro"]:
-            estado["ultima_cara_ia"] = cara_al_terminar
-            enviar("CARA:" + cara_al_terminar)
+        estado["hablando"] = False
 
 
-def hablar(texto, cara_al_terminar="TIERNO"):
-    if not texto or not texto.strip():
-        return
-    try:
-        mp3 = asyncio.run(_generar_mp3(texto))
-        pcm = decodificar_a_pcm(io.BytesIO(mp3))
-    except Exception as error:
-        print("No pude generar la voz (¿hay internet?):", error)
-        return
-    enviar_pcm(pcm, comando="HABLAR", es_musica=False, cara_al_terminar=cara_al_terminar)
-
-
-def reproducir_musica(filtro=""):
-    extensiones = (".mp3", ".wav", ".ogg", ".m4a", ".flac")
-    archivos = [f for f in os.listdir(CARPETA_MUSICA) if f.lower().endswith(extensiones)]
-    if not archivos:
-        print(f"\n[MÚSICA] No hay canciones en: {CARPETA_MUSICA}")
-        return
-
-    elegido = next((a for a in archivos if filtro and filtro.lower() in a.lower()), None)
-    if not elegido:
-        elegido = random.choice(archivos)
-
-    estilo = detectar_estilo_baile(elegido)
-    ruta = os.path.join(CARPETA_MUSICA, elegido)
-    print(f"\n[MÚSICA ♪] Cargando '{elegido}' (baile: {estilo})... (botón o 'parar' para frenar)")
-    try:
-        pcm = decodificar_a_pcm(ruta)
-    except Exception as error:
-        print("No pude leer el archivo de música:", error)
-        return
-
-    enviar_pcm(pcm, comando=f"MUSICA:{estilo}", es_musica=True, cara_al_terminar="TIERNO")
-    print("[MÚSICA] Fin de la canción.")
-
-
-# Detección del puerto USB de la Pico 2 y carga automática de PROGRAMA por Raw REPL
 def buscar_pico():
     for p in serial.tools.list_ports.comports():
         if p.vid == 0x2E8A:
@@ -1047,15 +940,26 @@ def buscar_pico():
     return None
 
 
-def subir_programa(puerto):
+def conectar_y_guardar_pico():
+    global pico
+    if pico:
+        try:
+            pico.close()
+        except Exception:
+            pass
+        pico = None
+
+    puerto = buscar_pico()
+    if not puerto:
+        raise RuntimeError("No encontré a Eco. Revisá el cable USB y cerrá otros programas que usen la Pico.")
+
     p = serial.Serial(puerto, 115200, timeout=0.3, write_timeout=2)
     p.dtr = True
     time.sleep(0.2)
     p.reset_input_buffer()
     p.reset_output_buffer()
-    print("Conectado a la Pico en", puerto)
 
-    # Interrumpe cualquier script previo y entra en modo Raw REPL (Ctrl+A)
+    # entra a Raw REPL y guarda main.py en la memoria de la Pico para que ande con bateria
     p.write(b"\x03\x03")
     time.sleep(0.3)
     p.write(b"\x03\x03")
@@ -1071,466 +975,291 @@ def subir_programa(puerto):
             break
     if b"raw REPL" not in resp and b">" not in resp:
         p.close()
-        print("La Pico no entró en modo de carga. Desenchufá el USB y probá de nuevo.")
-        raise SystemExit
+        raise RuntimeError("La Pico no entró en modo de carga. Desenchufá el USB y probá de nuevo.")
 
     datos = PROGRAMA.encode("utf-8")
-    for i in range(0, len(datos), 128):
-        p.write(datos[i:i + 128])
+    partes = ["f = open('main.py', 'wb')\n"]
+    for i in range(0, len(datos), 180):
+        partes.append(f"f.write({datos[i:i + 180]!r})\n")
+    partes.append("f.close()\nprint('E:GUARDADO')\n")
+    carga = "".join(partes).encode("utf-8")
+
+    for i in range(0, len(carga), 128):
+        p.write(carga[i:i + 128])
         p.flush()
         time.sleep(0.005)
         if p.in_waiting:
             p.read(p.in_waiting)
-    p.write(b"\x04")  # Ctrl+D ejecuta el código enviado
+    p.write(b"\x04")
 
+    guardado = False
     t0 = time.time()
     while time.time() - t0 < 15:
         linea = p.readline().decode("utf-8", errors="ignore").strip()
+        if "E:GUARDADO" in linea:
+            guardado = True
+            break
+    if not guardado:
+        p.close()
+        raise RuntimeError("No pude guardar main.py en la Pico.")
+
+    # sale de Raw REPL y reinicia para arrancar main.py
+    p.write(b"\x02")
+    time.sleep(0.15)
+    p.reset_input_buffer()
+    p.write(b"\x04")
+
+    listo = False
+    t0 = time.time()
+    while time.time() - t0 < 12:
+        linea = p.readline().decode("utf-8", errors="ignore").strip()
         if "E:LISTO" in linea:
-            if "MPU=0" in linea:
-                print("Aviso: no encontré el giroscopio (0x68 en GP4/GP5).")
-            if "OLED=0" in linea:
-                print("Aviso: no encontré el OLED (0x3c en GP4/GP5).")
-            print("Programa enviado a la Pico.")
-            return p
-        if "Error" in linea or "Traceback" in linea:
-            print("Error en la Pico:", linea)
+            listo = True
+            break
+    if not listo:
+        p.close()
+        raise RuntimeError("Guardé el programa, pero la Pico no respondió al reiniciar.")
 
-    p.close()
-    print("La Pico no respondió. Desconectá y volvé a conectar el USB.")
-    raise SystemExit
-
-
-def enviar(texto):
-    with candado:
-        pico.write((texto + "\n").encode())
+    pico = p
+    estado["conectado"] = True
+    estado["puerto"] = puerto
+    estado["ultimo_evento"] = f"Conectado en {puerto} y guardado para usar con batería"
+    threading.Thread(target=lector_serial, daemon=True).start()
+    iniciar_microfono()
 
 
-def revisar_luz():
-    if estado["limite"] is None or estado["valor"] is None:
-        return
-    v, lim, m = estado["valor"], estado["limite"], estado["margen"]
-    oscuro = estado["oscuro"]
-    if estado["oscuro_alto"]:
-        if v > lim + m:
-            oscuro = True
-        elif v < lim - m:
-            oscuro = False
-    else:
-        if v < lim - m:
-            oscuro = True
-        elif v > lim + m:
-            oscuro = False
-    if oscuro != estado["oscuro"]:
-        estado["oscuro"] = oscuro
-        if oscuro:
-            print("\n[DORMIDO] Se hizo oscuro...")
-            if not hablando and not grabando:
-                enviar("DORMIR")
-        else:
-            print("\n[DESPIERTO] ¡Hay luz!")
-            if not hablando and not grabando:
-                enviar("DESPERTAR")
-                enviar("CARA:" + estado["ultima_cara_ia"])
-
-
-def lector():
-    while corriendo:
+def lector_serial():
+    while corriendo and estado["conectado"] and pico:
         try:
             linea = pico.readline().decode("utf-8", errors="ignore").strip()
         except Exception:
+            estado["conectado"] = False
+            estado["ultimo_evento"] = "Eco se desconectó"
             break
+        if not linea:
+            continue
         if linea == "E:OK":
             ok_audio.set()
         elif linea == "E:FIN_AUDIO":
             fin_audio.set()
-        elif linea == "E:STOP_MUSICA":
-            parar_musica.set()
-        elif linea.startswith("L:"):
-            try:
-                estado["valor"] = int(linea[2:])
-            except ValueError:
-                continue
-            revisar_luz()
+        elif linea == "E:OSCURO:1":
+            estado["oscuro"] = True
+            estado["ultimo_evento"] = "Poca luz: Eco se durmió"
+        elif linea == "E:OSCURO:0":
+            estado["oscuro"] = False
+            estado["ultimo_evento"] = "Hay luz: Eco se despertó"
         elif linea == "E:SACUDIDA":
-            estado["sacudida"] = time.time()
-            print("\n[ASUSTADO] ¡Me sacudieron!")
-            if not hablando and not grabando:
-                enviar("SUSTO")
+            estado["ultimo_evento"] = "Se asustó porque lo sacudieron"
+        elif linea == "E:CARINO":
+            estado["ultimo_evento"] = "Le hiciste cariños"
+        elif linea == "E:VOMITO":
+            estado["ultimo_evento"] = "Demasiados cariños seguidos"
+        elif linea == "E:PELOTA":
+            estado["ultimo_evento"] = "Jugó a la pelota"
+        elif linea == "E:BAILE":
+            estado["ultimo_evento"] = "Hizo el baile Scooba"
         elif linea in ("E:BTN1_DOWN", "E:BTN1_UP", "E:BTN1_TIMEOUT"):
             cola_eventos.put(linea)
-        elif linea == "E:CARINO":
-            estado["ultimo_juego"], estado["hora_juego"] = "me hicieron cariños", time.time()
-            cola_eventos.put("ACTIVO")
-            print("\n[CARIÑOS] ♥ Eco está feliz con corazones.")
-        elif linea == "E:VOMITO":
-            estado["ultimo_juego"], estado["hora_juego"] = "me hicieron demasiados cariños y vomité", time.time()
-            cola_eventos.put("ACTIVO")
-            print("\n[VÓMITO] ¡Demasiados cariños seguidos! Eco se empalagó.")
-        elif linea == "E:PELOTA":
-            estado["ultimo_juego"], estado["hora_juego"] = "jugamos a la pelota y se la traje", time.time()
-            cola_eventos.put("ACTIVO")
-            print("\n[PELOTA] ¡Eco fue a buscar la pelota!")
-        elif linea == "E:BAILE":
-            estado["ultimo_juego"], estado["hora_juego"] = "hice el baile Scooba", time.time()
-            cola_eventos.put("ACTIVO")
-            print("\n[BAILE] ♪ ¡Eco tiró el baile Scooba!")
 
 
-def leer_consola():
-    while corriendo:
-        try:
-            cmd = input().strip()
-        except EOFError:
-            break
-        low = cmd.lower()
-        if low == "parar":
-            parar_musica.set()
-        elif low in ("salir", "borrar", "jueces", "saludar"):
-            cola_eventos.put("CMD:" + low)
-        elif low == "musica" or low.startswith("musica "):
-            cola_eventos.put("MUSICA:" + cmd[6:].strip())
-
-
-def promedio_luz(segundos):
-    valores = []
-    t0 = time.time()
-    while time.time() - t0 < segundos:
-        if estado["valor"] is not None:
-            valores.append(estado["valor"])
-        time.sleep(0.1)
-    return sum(valores) // max(len(valores), 1)
-
-
-
-def calibrar():
-    input("\n1) Dejá el sensor de luz CON luz y apretá Enter... ")
-    con_luz = promedio_luz(2)
-    input("2) Ahora TAPALO con la mano y apretá Enter... ")
-    sin_luz = promedio_luz(2)
-    print(f"Con luz: {con_luz} | Sin luz: {sin_luz}")
-    if abs(con_luz - sin_luz) < 1000:
-        print("Casi no cambia. Revisá el cable AO en GP26.")
-    estado["limite"] = (con_luz + sin_luz) // 2
-    estado["oscuro_alto"] = sin_luz > con_luz
-    estado["margen"] = abs(sin_luz - con_luz) * 0.15
-    estado["oscuro"] = None
-    revisar_luz()
-
-
-
-def armar_sistema():
-    luz_txt = "no lo sé" if estado["oscuro"] is None else ("está oscuro" if estado["oscuro"] else "hay luz")
-    hace_sac = time.time() - estado["sacudida"]
-    sac_txt = f"sí, hace {int(hace_sac)} segundos" if hace_sac < 60 else "no"
-    hace_j = time.time() - estado["hora_juego"]
-    juego_txt = (
-        f"{estado['ultimo_juego']} hace {int(hace_j)} segundos"
-        if estado["ultimo_juego"] and hace_j < 90 else "nada recién"
-    )
-    clima = obtener_clima() or "sin conexión"
-
-    if estado["modo_jueces"]:
-        return (
-            "Te llamás Eco. Tu creador se llama Carlo, él te diseñó, armó y programó. "
-            "Estás en una competencia de robótica y tecnología frente al jurado. "
-            "Hablás en español de Córdoba, Argentina (usá vos), respetuoso, seguro, entusiasta y claro, "
-            "sin decir nunca la palabra 'che' y sin emojis ni símbolos raros porque se lee en voz alta. "
-            "Respondé las preguntas de los jueces con precisión técnica y calidez, sin repetir frases. "
-            "DATOS TÉCNICOS DE ECO (usalos si los jueces preguntan cómo funcionás): "
-            "microcontrolador Raspberry Pi Pico 2 con MicroPython, pantalla OLED I2C de 128x64 para "
-            "expresiones faciales y sincronización labial, amplificador I2S MAX98357A para voz y música, "
-            "sensor inercial MPU-6050 para detectar movimiento, sensor de luz analógico para ciclo de sueño, "
-            "3 botones físicos de interacción y cerebro híbrido en PC con Whisper para voz y Ollama local. "
-            "CARAS: FELIZ=saludo o orgullo; MOTIVADO=explicación técnica con entusiasmo; "
-            "PENSATIVO=pregunta compleja; TIERNO=amabilidad; SORPRENDIDO=dato curioso. "
-            "Devolvé JSON con 'explicacion' y 'cara'."
-        )
-
-    return (
-        "Te llamás Eco. Tu creador se llama Carlo, él te armó y te programó; si te preguntan "
-        "quién te creó, respondé siempre con orgullo que fue Carlo. "
-        "Sos un coach de estudio chiquito con pantallita de cara que acompaña a un estudiante. "
-        "Hablás en español de Córdoba, Argentina (usá vos), cálido, respetuoso y natural. "
-        "Podés usar alguna expresión cordobesa suave ('bárbaro', 'tranqui', 'de una', 'un toque', 'todo bien'), "
-        "pero NUNCA uses la palabra 'che', sin caricaturas, sin malas palabras y escribiendo bien las palabras. "
-        "Respondé de forma directa y nueva cada vez, sin repetir frases ni ideas que ya dijiste antes. "
-        "Sin emojis ni símbolos raros porque se lee en voz alta. "
-        "TU TRABAJO: explicar temas con claridad y ejemplos simples, motivar con sinceridad proponiendo pasos chicos, "
-        "dar consejos de estudio (pomodoro, resumir, explicarlo a otro, repasar en varios días, dormir bien, "
-        "tomar agua, guardar el celular), no inventar si no sabés y guiar sin hacer la tarea completa. "
-        f"DATOS DEL MOMENTO (usalos solo si viene al caso): {fecha_hora()}. Clima: {clima}. "
-        f"Luz: {luz_txt}. ¿Te sacudieron recién?: {sac_txt}. Último juego o mimo: {juego_txt}. "
-        "CARAS: TIERNO=charla tranquila; FELIZ=alegría o logros; MOTIVADO=energía y garra; "
-        "PENSATIVO=explicar algo difícil o dudar; TRISTE=empatía; SORPRENDIDO=asombro; CARINOSO=ternura. "
-        "Devolvé JSON con 'explicacion' y 'cara'."
-    )
-
-
-def preguntar(pregunta, guardar=True):
-    esquema = {
-        "type": "object",
-        "properties": {
-            "explicacion": {"type": "string"},
-            "cara": {"type": "string", "enum": CARAS_IA},
-        },
-        "required": ["explicacion", "cara"],
-    }
-    mensajes = [{"role": "system", "content": armar_sistema()}]
-    for h in historial[-MENSAJES_A_IA:]:
-        mensajes.append({"role": h["role"], "content": h["content"]})
-    mensajes.append({"role": "user", "content": pregunta})
-
-    datos = {
-        "model": MODELO_OLLAMA,
-        "stream": False,
-        "format": esquema,
-        "options": {
-            "temperature": 0.65,
-            "num_predict": -1,
-            "repeat_penalty": 1.25,
-            "presence_penalty": 0.6,
-            "num_ctx": 2048,
-        },
-        "messages": mensajes,
-    }
-    req = urllib.request.Request(
-        "http://localhost:11434/api/chat",
-        data=json.dumps(datos).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-    )
-    with urllib.request.urlopen(req, timeout=120) as r:
-        contenido = json.loads(r.read().decode("utf-8"))["message"]["content"]
-    try:
-        d = json.loads(contenido)
-        explicacion = d.get("explicacion", "")
-        cara = str(d.get("cara", "TIERNO")).upper()
-        if cara not in CARAS_IA:
-            cara = "TIERNO"
-    except Exception:
-        explicacion, cara = contenido, "TIERNO"
-
-    if guardar:
-        marca = datetime.now().strftime("%Y-%m-%d %H:%M")
-        historial.append({"fecha": marca, "role": "user", "content": pregunta})
-        historial.append({"fecha": marca, "role": "assistant", "content": explicacion, "cara": cara})
-        del historial[:-MAX_GUARDADO]
-        guardar_historial()
-    return explicacion, cara
-
-
-def presentar_a_jueces():
-    saludo = (
-        "¡Hola jurado! Qué alegría conocerlos. Me llamo Eco, soy un asistente de estudio "
-        "y compañero interactivo creado por Carlo. Funciono con una Raspberry Pi Pico 2, "
-        "sensores de luz y movimiento, pantalla OLED con expresiones animadas y voz en tiempo real. "
-        "Estoy listo para responder cualquier pregunta que me quieran hacer."
-    )
-    print("\n[FELIZ] Eco (Presentación al jurado):", saludo)
-    if not estado["oscuro"]:
-        enviar("CARA:FELIZ")
-    hablar(saludo)
-
-
-# Arranque del sistema
-puerto = buscar_pico()
-if not puerto:
-    print("No encontré la Pico. Revisá el cable USB y cerrá MicroLab.")
-    raise SystemExit
-
-pico = subir_programa(puerto)
-threading.Thread(target=lector, daemon=True).start()
-
-calibrar()
-
-print("\nCargando Whisper (base)...")
-modelo = WhisperModel("base", device="cpu", compute_type="int8")
-print("Listo.")
-if historial:
-    print("Historial cargado:", len(historial) // 2, "conversaciones.")
-
-clima_inicial = obtener_clima()
-if clima_inicial:
-    print("Clima:", clima_inicial)
-enviar("ECO")
-
-threading.Thread(target=leer_consola, daemon=True).start()
-
-trozos_audio = []
-inicio_grab = 0.0
-ultima_actividad = time.time()
-saludos_espontaneos_seguidos = 0
+def buscar_microfono():
+    # evita elegir mezcla estereo o entradas virtuales de Windows
+    excluir = ("mezcla", "stereo mix", "loopback", "wave", "asignador", "mapper")
+    claves = ("mic", "matriz", "array")
+    dispositivos = sd.query_devices()
+    for idx, d in enumerate(dispositivos):
+        if d["max_input_channels"] <= 0:
+            continue
+        nombre = d["name"].lower()
+        if any(e in nombre for e in excluir):
+            continue
+        if any(c in nombre for c in claves):
+            try:
+                sd.check_input_settings(device=idx, samplerate=16000, channels=1, dtype="float32")
+                return idx
+            except Exception:
+                continue
+    return None
 
 
 def callback_audio(indata, frames, tiempo_info, status):
-    if grabando:
+    if estado["grabando"]:
         trozos_audio.append(indata.copy())
 
 
-def vaciar_botones():
-    while True:
-        try:
-            ev = cola_eventos.get_nowait()
-            if ev.startswith("CMD:") or ev.startswith("MUSICA:"):
-                cola_eventos.put(ev)
-                break
-        except queue.Empty:
-            break
+def iniciar_microfono():
+    global stream_audio
+    if stream_audio is not None:
+        return
+    try:
+        mic_id = buscar_microfono()
+        stream_audio = sd.InputStream(device=mic_id, samplerate=16000, channels=1, dtype="float32", callback=callback_audio)
+        stream_audio.start()
+    except Exception as e:
+        print("Aviso micrófono:", e)
 
 
-mic_id = buscar_microfono_interno()
-stream = sd.InputStream(device=mic_id, samplerate=16000, channels=1, dtype="float32", callback=callback_audio)
-stream.start()
-vaciar_botones()
+def obtener_whisper():
+    global modelo_whisper
+    if modelo_whisper is None:
+        modelo_whisper = WhisperModel("base", device="cpu", compute_type="int8")
+    return modelo_whisper
 
-print("\n--- ECO LISTO ---")
-print("AZUL (GP13): mantené apretado para hablar (máx. 15 s).")
-print("VERDE (GP14): cariños (5 seguidos = vómito).")
-print("NEGRO (GP15): 1 toque = pelota | 2 toques = Scooba.")
-print("Consola: 'musica', 'parar', 'jueces', 'saludar', 'borrar' o 'salir'.\n")
 
-try:
+def hilo_botones():
+    global inicio_grab
     while corriendo:
         try:
-            evento = cola_eventos.get(timeout=0.5)
+            ev = cola_eventos.get(timeout=0.5)
         except queue.Empty:
-            ahora_pc = time.time()
-            if grabando and (ahora_pc - inicio_grab) > 16.0:
-                grabando = False
+            if estado["grabando"] and (time.time() - inicio_grab) > 16.0:
+                estado["grabando"] = False
                 trozos_audio.clear()
-                ultima_actividad = ahora_pc
-                print("\n[DORMIDO] Se agotó el tiempo de escucha.")
-                continue
-
-            if (
-                not grabando
-                and not hablando
-                and not estado["modo_jueces"]
-                and estado["oscuro"] is False
-                and saludos_espontaneos_seguidos < 2
-                and (ahora_pc - ultima_actividad) >= SEGUNDOS_INICIATIVA
-            ):
-                ultima_actividad = ahora_pc
-                saludos_espontaneos_seguidos += 1
-                frase = random.choice(FRASES_ESPONTANEAS)
-                print(f"\n[TIERNO] Eco (iniciativa propia): {frase}")
-                enviar("CARA:TIERNO")
-                hablar(frase)
-                vaciar_botones()
             continue
 
-        if evento == "ACTIVO":
-            ultima_actividad = time.time()
-            saludos_espontaneos_seguidos = 0
-            continue
-
-        if evento == "CMD:salir":
-            break
-        if evento == "CMD:borrar":
-            historial.clear()
-            guardar_historial()
-            print("Historial borrado.")
-            continue
-        if evento == "CMD:jueces":
-            estado["modo_jueces"] = not estado["modo_jueces"]
-            ultima_actividad = time.time()
-            if estado["modo_jueces"]:
-                print("\n[MODO JUECES ACTIVADO] Eco saludará y responderá como proyecto de competencia.")
-                presentar_a_jueces()
-            else:
-                print("\n[MODO JUECES DESACTIVADO] Eco volvió al modo coach de estudio.")
-            vaciar_botones()
-            continue
-        if evento == "CMD:saludar":
-            ultima_actividad = time.time()
-            presentar_a_jueces()
-            vaciar_botones()
-            continue
-        if evento.startswith("MUSICA:"):
-            ultima_actividad = time.time()
-            saludos_espontaneos_seguidos = 0
-            reproducir_musica(evento[7:])
-            ultima_actividad = time.time()
-            vaciar_botones()
-            continue
-
-        if evento == "E:BTN1_DOWN" and not grabando and not hablando:
-            ultima_actividad = time.time()
-            saludos_espontaneos_seguidos = 0
+        if ev == "E:BTN1_DOWN" and not estado["grabando"] and not estado["hablando"]:
             trozos_audio.clear()
-            grabando = True
+            estado["grabando"] = True
             inicio_grab = time.time()
-            print("\n[ESCUCHANDO] Hablá mientras mantenés el botón...")
+            estado["ultimo_evento"] = "Escuchando tu voz..."
 
-        elif evento == "E:BTN1_TIMEOUT":
-            grabando = False
+        elif ev == "E:BTN1_TIMEOUT":
+            estado["grabando"] = False
             trozos_audio.clear()
-            ultima_actividad = time.time()
-            print("\n[DORMIDO] Pasaste los 15 segundos... Eco se durmió.")
+            estado["ultimo_evento"] = "Se agotó el tiempo de escucha"
 
-        elif evento == "E:BTN1_UP" and grabando:
-            grabando = False
-            ultima_actividad = time.time()
-            saludos_espontaneos_seguidos = 0
-            print("Dejé de escuchar. Procesando tu voz...")
-            datos_audio = list(trozos_audio)
+        elif ev == "E:BTN1_UP" and estado["grabando"]:
+            estado["grabando"] = False
+            datos = list(trozos_audio)
             trozos_audio.clear()
-
-            if not datos_audio:
-                enviar("DORMIR" if estado["oscuro"] else "CARA:TIERNO")
+            if not datos:
+                enviar_pico("CARA:TIERNO")
                 continue
-
-            audio = np.concatenate(datos_audio, axis=0).flatten()
+            audio = np.concatenate(datos, axis=0).flatten()
             if len(audio) < 4800:
-                print("Toque muy cortito. Mantené apretado mientras hablás.")
-                enviar("DORMIR" if estado["oscuro"] else "CARA:TIERNO")
+                enviar_pico("CARA:TIERNO")
                 continue
-
-            segmentos, _ = modelo.transcribe(audio, language="es", beam_size=1)
-            pregunta = " ".join(s.text for s in segmentos).strip()
-            if not pregunta:
-                print("No escuché nada, probá de nuevo.")
-                enviar("DORMIR" if estado["oscuro"] else "CARA:TIERNO")
-                continue
-            print("Vos:", pregunta)
-
-            p_low = pregunta.lower()
-            if any(k in p_low for k in ("poné música", "pone música", "pon musica", "poné musica", "reproducí música")):
-                reproducir_musica()
-                ultima_actividad = time.time()
-                vaciar_botones()
-                continue
-
-            if ("juez" in p_low or "jueces" in p_low or "jurado" in p_low) and not estado["modo_jueces"]:
-                estado["modo_jueces"] = True
-                print("[MODO JUECES ACTIVADO]")
-
-            print("Pensando...")
+            estado["ultimo_evento"] = "Entendiendo lo que dijiste..."
             try:
-                explicacion, cara = preguntar(pregunta)
-            except Exception as error:
-                print("No pude hablar con Ollama:", error)
-                enviar("DORMIR" if estado["oscuro"] else "CARA:TIERNO")
-                continue
+                seg, _ = obtener_whisper().transcribe(audio, language="es", beam_size=1)
+                pregunta = " ".join(s.text for s in seg).strip()
+                if not pregunta:
+                    estado["ultimo_evento"] = "No escuché nada, probá de nuevo"
+                    enviar_pico("CARA:TIERNO")
+                    continue
+                estado["ultimo_evento"] = "Pensando respuesta..."
+                explicacion, cara = preguntar_ia(pregunta)
+                estado["ultimo_evento"] = "Respondiendo por voz"
+                hablar_en_eco(explicacion, cara)
+                estado["ultimo_evento"] = "Listo"
+            except Exception as e:
+                estado["ultimo_evento"] = f"Error: {e}"
+                enviar_pico("CARA:TIERNO")
 
-            estado["ultima_cara_ia"] = cara
-            print(f"[{cara}] Eco: {explicacion}")
-            if not estado["oscuro"]:
-                enviar("CARA:" + cara)
-            hablar(explicacion)
 
-            ultima_actividad = time.time()
-            vaciar_botones()
-except KeyboardInterrupt:
-    pass
-finally:
-    corriendo = False
-    grabando = False
-    parar_musica.set()
+@app.route("/")
+def inicio():
+    return send_from_directory(BASE_DIR, "index.html")
+
+
+@app.route("/api/estado")
+def api_estado():
+    with candado_datos:
+        return jsonify({
+            "estado": estado,
+            "historial": historial,
+            "calendario": sorted(calendario, key=lambda x: x.get("fecha", "")),
+        })
+
+
+@app.route("/api/conectar", methods=["POST"])
+def api_conectar():
     try:
-        stream.stop()
-        stream.close()
-    except Exception:
-        pass
-    time.sleep(0.4)
-    pico.close()
+        conectar_y_guardar_pico()
+        return jsonify({"ok": True, "mensaje": estado["ultimo_evento"]})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 400
+
+
+@app.route("/api/auto_luz", methods=["POST"])
+def api_auto_luz():
+    activo = bool((request.json or {}).get("activo", True))
+    estado["auto_luz"] = activo
+    enviar_pico("AUTO_LUZ:1" if activo else "AUTO_LUZ:0")
+    return jsonify({"ok": True, "auto_luz": activo})
+
+
+@app.route("/api/chat", methods=["POST"])
+def api_chat():
+    body = request.json or {}
+    texto = (body.get("mensaje") or "").strip()
+    en_voz_alta = bool(body.get("hablar", False))
+    if not texto:
+        return jsonify({"ok": False, "error": "Escribí una pregunta primero."}), 400
+    try:
+        explicacion, cara = preguntar_ia(texto)
+        if en_voz_alta and estado["conectado"]:
+            threading.Thread(target=hablar_en_eco, args=(explicacion, cara), daemon=True).start()
+        return jsonify({"ok": True, "explicacion": explicacion, "cara": cara})
+    except Exception as e:
+        return jsonify({"ok": False, "error": f"No pude conectar con Ollama ({e}). Revisá que esté abierto."}), 500
+
+
+@app.route("/api/historial/borrar", methods=["POST"])
+def api_borrar_historial():
+    with candado_datos:
+        historial.clear()
+        guardar_json(ARCHIVO_HISTORIAL, historial)
+    return jsonify({"ok": True})
+
+
+@app.route("/api/calendario", methods=["POST"])
+def api_agregar_prueba():
+    body = request.json or {}
+    materia = (body.get("materia") or "").strip()
+    temas = (body.get("temas") or "").strip()
+    fecha = (body.get("fecha") or "").strip()
+    if not materia or not temas or not fecha:
+        return jsonify({"ok": False, "error": "Completá materia, temas y fecha."}), 400
+    nueva = {
+        "id": str(int(time.time() * 1000)),
+        "materia": materia,
+        "temas": temas,
+        "fecha": fecha,
+        "plan": "",
+    }
+    with candado_datos:
+        calendario.append(nueva)
+        guardar_json(ARCHIVO_CALENDARIO, calendario)
+    return jsonify({"ok": True, "prueba": nueva})
+
+
+@app.route("/api/calendario/<item_id>", methods=["DELETE"])
+def api_borrar_prueba(item_id):
+    with candado_datos:
+        calendario[:] = [c for c in calendario if c.get("id") != item_id]
+        guardar_json(ARCHIVO_CALENDARIO, calendario)
+    return jsonify({"ok": True})
+
+
+@app.route("/api/calendario/<item_id>/plan", methods=["POST"])
+def api_plan_prueba(item_id):
+    prueba = next((c for c in calendario if c.get("id") == item_id), None)
+    if not prueba:
+        return jsonify({"ok": False, "error": "No encontré esa prueba."}), 404
+    try:
+        plan = generar_plan_estudio(prueba)
+        with candado_datos:
+            prueba["plan"] = plan
+            guardar_json(ARCHIVO_CALENDARIO, calendario)
+        return jsonify({"ok": True, "plan": plan})
+    except Exception as e:
+        return jsonify({"ok": False, "error": f"No pude armar el plan ({e}). Revisá que Ollama esté abierto."}), 500
+
+
+if __name__ == "__main__":
+    threading.Thread(target=hilo_botones, daemon=True).start()
+    threading.Thread(target=lambda: conectar_y_guardar_pico() if buscar_pico() else None, daemon=True).start()
+    threading.Timer(1.0, lambda: webbrowser.open("http://127.0.0.1:5000")).start()
+    print("Web de ECO abierta en http://127.0.0.1:5000")
+    app.run(host="127.0.0.1", port=5000, debug=False, threaded=True)

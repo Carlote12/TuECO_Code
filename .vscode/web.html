@@ -1,1321 +1,888 @@
 <!DOCTYPE html>
-<html lang="es-AR" class="dark">
+<html lang="es">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tu-ECO</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-          colors: {
-            navy: '#090e1a',
-            card: '#111827',
-            oled: '#22d3ee',
-            mint: '#34d399',
-            softviolet: '#a78bfa',
-          }
-        }
-      }
-    };
-  </script>
+  <title>ECO</title>
   <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
     body {
-      background-color: #090e1a;
-      background-image:
-        radial-gradient(circle at 12% 14%, rgba(34, 211, 238, 0.09), transparent 38%),
-        radial-gradient(circle at 88% 18%, rgba(167, 139, 250, 0.08), transparent 38%),
-        radial-gradient(circle at 75% 85%, rgba(52, 211, 153, 0.07), transparent 42%);
-      color: #f8fafc;
-      font-family: 'Inter', sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f3f6fb;
+      color: #16263d;
+      line-height: 1.5;
     }
 
-    .glass-card {
-      background: rgba(17, 24, 39, 0.78);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(34, 211, 238, 0.16);
-      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.6);
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background-color: #16325c;
+      color: #ffffff;
+      border-bottom: 1px solid #0f2445;
     }
 
-    .oled-bezel {
-      background: linear-gradient(145deg, #0f172a, #020617);
-      box-shadow:
-        0 0 0 2px #1e293b,
-        0 0 28px rgba(34, 211, 238, 0.2),
-        inset 0 0 18px rgba(34, 211, 238, 0.08);
+    .topbar-inner {
+      max-width: 740px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
     }
 
-    canvas.pixelated {
-      image-rendering: pixelated;
-      image-rendering: crisp-edges;
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 20px;
     }
 
-    @keyframes flowPulse {
-      0%, 100% { opacity: 0.4; }
-      50% { opacity: 1; }
-    }
-    .flow-line-active {
-      background: linear-gradient(90deg, #22d3ee, #a78bfa, #34d399);
-      box-shadow: 0 0 12px rgba(34, 211, 238, 0.7);
-      animation: flowPulse 1s infinite ease-in-out;
+    .logo {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      color: #ffffff;
+      text-decoration: none;
     }
 
-    input[type="range"] {
-      accent-color: #22d3ee;
+    .nav-links {
+      display: flex;
+      gap: 6px;
     }
 
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
-    ::-webkit-scrollbar-thumb { background: rgba(34, 211, 238, 0.3); border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: rgba(34, 211, 238, 0.55); }
+    .nav-links a {
+      color: #c8dcf8;
+      text-decoration: none;
+      font-size: 14px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      transition: background-color 0.18s ease, color 0.18s ease;
+    }
+
+    .nav-links a:hover {
+      background-color: #244a84;
+      color: #ffffff;
+    }
+
+    .conn-area {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-text {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      color: #d6e6fc;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: #7da6e0;
+    }
+
+    .dot.on {
+      background-color: #4ade80;
+    }
+
+    .page {
+      max-width: 740px;
+      margin: 28px auto 56px;
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .btn {
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      padding: 8px 15px;
+      border-radius: 7px;
+      border: 1px solid #1d4d99;
+      background-color: #225bb5;
+      color: #ffffff;
+      cursor: pointer;
+      transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background-color: #2c6cd0;
+      border-color: #5b97f5;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.28);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-top {
+      background-color: #244a84;
+      border-color: #3f6eb3;
+      padding: 6px 12px;
+      font-size: 13px;
+    }
+
+    .btn-top:hover:not(:disabled) {
+      background-color: #2f5fa6;
+      border-color: #7eb0fa;
+      box-shadow: 0 0 0 3px rgba(126, 176, 250, 0.3);
+    }
+
+    .btn-soft {
+      background-color: #eef4fc;
+      color: #1a4380;
+      border: 1px solid #c3d6f2;
+    }
+
+    .btn-soft:hover:not(:disabled) {
+      background-color: #dfecfc;
+      border-color: #4f86db;
+      box-shadow: 0 0 0 3px rgba(79, 134, 219, 0.2);
+    }
+
+    .btn-quiet {
+      background-color: transparent;
+      color: #4c6487;
+      border: 1px solid transparent;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+
+    .btn-quiet:hover:not(:disabled) {
+      background-color: #eaf1fb;
+      color: #16325c;
+      border-color: #c3d6f2;
+      box-shadow: none;
+    }
+
+    .block {
+      background-color: #ffffff;
+      border: 1px solid #d5e1f0;
+      border-radius: 10px;
+      padding: 22px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .block:hover {
+      border-color: #93b8ed;
+    }
+
+    .block-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 4px;
+    }
+
+    .block h2 {
+      font-size: 18px;
+      font-weight: 600;
+      color: #16325c;
+    }
+
+    .hint {
+      font-size: 14px;
+      color: #546985;
+      margin-bottom: 16px;
+    }
+
+    .eco-strip {
+      background-color: #f5f9ff;
+      border: 1px solid #d5e3f6;
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 13px;
+      color: #274775;
+    }
+
+    .check-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      color: #2c4364;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-inline input {
+      accent-color: #225bb5;
+      cursor: pointer;
+    }
+
+    .notice {
+      display: none;
+      background-color: #eff5ff;
+      border: 1px solid #8eb5ef;
+      color: #16325c;
+      padding: 10px 12px;
+      border-radius: 7px;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+
+    .notice.show {
+      display: block;
+    }
+
+    .chat-list {
+      min-height: 240px;
+      max-height: 440px;
+      overflow-y: auto;
+      border: 1px solid #dce6f4;
+      background-color: #fafcff;
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .empty-state {
+      color: #6b7f99;
+      font-size: 14px;
+      text-align: center;
+      margin: auto;
+      padding: 20px 10px;
+    }
+
+    .msg {
+      max-width: 82%;
+      padding: 10px 14px;
+      border-radius: 9px;
+      font-size: 14.5px;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background-color: #225bb5;
+      color: #ffffff;
+    }
+
+    .msg.assistant {
+      align-self: flex-start;
+      background-color: #eaf2fd;
+      color: #16263d;
+      border: 1px solid #c9ddf8;
+    }
+
+    .msg-meta {
+      font-size: 11px;
+      margin-top: 4px;
+      opacity: 0.72;
+    }
+
+    .chat-form {
+      display: flex;
+      gap: 8px;
+    }
+
+    input[type="text"],
+    input[type="date"] {
+      width: 100%;
+      font-family: inherit;
+      font-size: 14px;
+      padding: 9px 12px;
+      border: 1px solid #bdd1ec;
+      border-radius: 7px;
+      color: #16263d;
+      background-color: #ffffff;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    input:hover {
+      border-color: #6b9ce6;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #225bb5;
+      box-shadow: 0 0 0 3px rgba(34, 91, 181, 0.18);
+    }
+
+    .chat-footer {
+      margin-top: 10px;
+    }
+
+    .cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .cal-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: #16325c;
+      text-transform: capitalize;
+    }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-bottom: 20px;
+    }
+
+    .cal-weekday {
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: #54729c;
+      padding-bottom: 4px;
+    }
+
+    .cal-day {
+      text-align: center;
+      padding: 9px 4px;
+      border-radius: 7px;
+      border: 1px solid #e1eaf7;
+      background-color: #fafcff;
+      font-size: 13.5px;
+      cursor: pointer;
+      position: relative;
+      transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .cal-day:hover {
+      background-color: #e6f0fd;
+      border-color: #4f86db;
+      box-shadow: 0 0 0 2px rgba(79, 134, 219, 0.22);
+    }
+
+    .cal-day.empty {
+      background: transparent;
+      border-color: transparent;
+      cursor: default;
+      box-shadow: none;
+    }
+
+    .cal-day.today {
+      border: 1.5px solid #225bb5;
+      font-weight: 600;
+    }
+
+    .cal-day.selected {
+      background-color: #225bb5;
+      color: #ffffff;
+      border-color: #1a478f;
+    }
+
+    .cal-day.has-exam::after {
+      content: "";
+      position: absolute;
+      bottom: 4px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background-color: #225bb5;
+    }
+
+    .cal-day.selected.has-exam::after {
+      background-color: #ffffff;
+    }
+
+    .exam-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 16px;
+      background-color: #f6f9fe;
+      border: 1px solid #d7e4f5;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #365075;
+      margin-bottom: 4px;
+    }
+
+    .exam-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .exam-item {
+      border: 1px solid #d5e2f2;
+      border-radius: 8px;
+      padding: 14px 16px;
+      background-color: #ffffff;
+      transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .exam-item:hover {
+      background-color: #f8fbff;
+      border-color: #5b93e6;
+      box-shadow: 0 0 0 3px rgba(91, 147, 230, 0.16);
+    }
+
+    .exam-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .exam-title {
+      font-size: 15.5px;
+      font-weight: 600;
+      color: #16325c;
+    }
+
+    .exam-date {
+      font-size: 12.5px;
+      color: #225bb5;
+      background-color: #eaf2fd;
+      padding: 2px 9px;
+      border-radius: 5px;
+    }
+
+    .exam-topics {
+      font-size: 14px;
+      color: #415673;
+      margin-bottom: 12px;
+    }
+
+    .exam-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .plan-box {
+      margin-top: 12px;
+      padding: 14px;
+      background-color: #f2f7fe;
+      border-left: 3px solid #225bb5;
+      border-radius: 4px 7px 7px 4px;
+      font-size: 14px;
+      color: #1b2f4d;
+      white-space: pre-wrap;
+      line-height: 1.6;
+    }
   </style>
 </head>
-<body class="min-h-screen flex flex-col selection:bg-cyan-400/30 selection:text-cyan-200">
-
-  <header class="sticky top-0 z-40 border-b border-cyan-500/15 bg-[#090e1a]/90 backdrop-blur-md">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
-
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400/20 via-violet-400/20 to-emerald-400/20 border border-cyan-400/40 flex items-center justify-center shadow-lg shadow-cyan-500/10">
-          <svg class="w-6 h-6 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="3" y="5" width="18" height="14" rx="4" />
-            <circle cx="9" cy="11" r="1.5" fill="currentColor" />
-            <circle cx="15" cy="11" r="1.5" fill="currentColor" />
-            <path d="M9.5 15c1.3 1.2 3.7 1.2 5 0" stroke-linecap="round" />
-          </svg>
-        </div>
-        <div>
-          <h1 class="text-lg font-extrabold tracking-tight text-white leading-none">Tu-ECO</h1>
-          <p class="text-xs text-slate-400 mt-0.5">Asistente de estudio con IA · Carlo Catalini · Club STEAM VCP</p>
-        </div>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <a href="#chat" class="logo">ECO</a>
+        <nav class="nav-links">
+          <a href="#chat">Chat</a>
+          <a href="#calendario">Calendario</a>
+        </nav>
       </div>
-
-      <nav class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-700/60 overflow-x-auto max-w-full" aria-label="Navegación principal">
-        <button id="tab-btn-panel" onclick="cambiarPestana('panel')" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap bg-cyan-500/20 text-cyan-300 border border-cyan-400/30">
-          Panel
-        </button>
-        <button id="tab-btn-funciona" onclick="cambiarPestana('funciona')" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap text-slate-400 hover:text-white border border-transparent">
-          ¿Cómo funciona?
-        </button>
-        <button id="tab-btn-hardware" onclick="cambiarPestana('hardware')" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap text-slate-400 hover:text-white border border-transparent">
-          Hardware y Código
-        </button>
-      </nav>
-
-      <div id="status-pill" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border bg-violet-500/10 border-violet-400/30 text-violet-200">
-        <span id="status-dot" class="w-2 h-2 rounded-full bg-violet-400 animate-pulse"></span>
-        <span id="status-text"> Vista Previa </span>
+      <div class="conn-area">
+        <span class="status-text">
+          <span id="dotEstado" class="dot"></span>
+          <span id="textoEstado">Desconectado</span>
+        </span>
+        <button id="btnConectar" class="btn btn-top" onclick="conectarEco()">Conectar Eco</button>
       </div>
     </div>
   </header>
 
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm px-4 py-3 rounded-xl bg-slate-900/95 border border-cyan-400/40 text-sm text-cyan-100 shadow-2xl transition-all"></div>
+  <main class="page">
+    <div id="aviso" class="notice"></div>
 
+    <section id="chat" class="block">
+      <div class="block-head">
+        <h2>Preguntale a Eco</h2>
+        <button class="btn btn-quiet" onclick="borrarHistorial()">Limpiar chat</button>
+      </div>
+      <p class="hint">Escribí tu duda acá.</p>
 
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-
-
-    <section id="view-panel" class="tab-view grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-    
-      <div class="lg:col-span-5 flex flex-col gap-6">
-
-      
-        <div class="glass-card rounded-2xl p-5">
-          <div class="flex items-center justify-between mb-3">
-            <div>
-              <h2 class="text-sm font-bold text-white flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
-                Pantalla OLED SSD1306 (128×64)
-              </h2>
-              <p class="text-xs text-slate-400">Simulación de animaciones</p>
-            </div>
-            <span id="badge-expresion" class="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 font-mono text-xs font-semibold">
-              TIERNO
-            </span>
-          </div>
-
-          <div class="oled-bezel rounded-2xl p-4 border border-slate-800 flex flex-col items-center">
-            <div class="w-full max-w-[340px] aspect-[2/1] bg-[#02060f] rounded-xl overflow-hidden border border-cyan-500/25 flex items-center justify-center relative">
-              <canvas id="oled-canvas" width="128" height="64" class="w-full h-full pixelated"></canvas>
-              <div class="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-cyan-400/[0.03] to-white/[0.04]"></div>
-            </div>
-            <div class="w-full flex items-center justify-between mt-3 px-1 text-[11px] text-slate-400 font-mono">
-              <span>I2C 0x3C · GP4/GP5</span>
-              <span id="oled-subestado" class="text-cyan-300">En reposo</span>
-            </div>
-          </div>
-
-         
-          <div class="mt-4 bg-slate-900/75 rounded-xl p-3.5 border border-slate-800">
-            <div class="flex items-center justify-between mb-2.5">
-              <p class="text-xs font-semibold text-slate-200">Simular botones</p>
-              <span id="contador-carinos" class="text-[11px] font-mono text-slate-400">Cariños</span>
-            </div>
-            <div class="grid grid-cols-3 gap-2">
-              <button id="btn-fisico-azul" onclick="simularBotonAzul()" class="p-2.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/35 border border-blue-400/40 text-blue-200 text-xs font-semibold transition active:scale-95 flex flex-col items-center gap-1">
-                <span class="w-3.5 h-3.5 rounded-full bg-blue-500 shadow shadow-blue-400/60"></span>
-                <span>Azul</span>
-                <span class="text-[10px] text-blue-300/80 font-normal">Hablar</span>
-              </button>
-              <button onclick="simularBotonVerde()" class="p-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-400/40 text-emerald-200 text-xs font-semibold transition active:scale-95 flex flex-col items-center gap-1">
-                <span class="w-3.5 h-3.5 rounded-full bg-emerald-400 shadow shadow-emerald-400/60"></span>
-                <span>Verde</span>
-                <span class="text-[10px] text-emerald-300/80 font-normal">Cariños</span>
-              </button>
-              <button onclick="simularBotonNegro()" class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold transition active:scale-95 flex flex-col items-center gap-1">
-                <span class="w-3.5 h-3.5 rounded-full bg-slate-950 border border-slate-400"></span>
-                <span>Negro </span>
-                <span class="text-[10px] text-slate-400 font-normal">Pelota</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="mt-4">
-            <p class="text-xs font-medium text-slate-400 mb-2">Probar caras</p>
-            <div id="expresiones-grid" class="flex flex-wrap gap-1.5"></div>
-          </div>
-        </div>
-
-
-        <div class="glass-card rounded-2xl p-5 flex flex-col gap-4">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-bold text-white">Sensores</h2>
-            <span class="text-xs text-slate-400 font-mono">Pico 2 · ADC + I2C</span>
-          </div>
-
-        <div class="bg-slate-900/75 rounded-xl p-4 border border-slate-800 space-y-3">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-200">Sensor de Luz</span>
-                <span id="badge-luz" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-esmerald-400/30">
-                    Despierto
-                </span>
-            </div>
-
-            <div>
-                <input id="slider-luz" type="range" min="0" max="65535" value="46000" oninput="onCambiarSliderLuz(this.value)" class="w-full cursor-pointer" />
-                <div class="flex justify-between text-[11px] text-slate-400 font-mono mt-1">
-                    <span>oscuro </span>
-                    <span id="valor-luz-txt" class="text-cyan-300 font-semibold">46000</span>
-                    <span>Mucha luz (65535)</span>
-                </div>
-            </div>
-              <div class="flex items-center justify-between text-[11px] font-mono bg-slate-950/70 px-3 py-2 rounded-lg border border-slate-800">
-              <span class="text-slate-400">Umbral guardado:</span>
-              <span id="umbral-luz-txt" class="text-violet-300 font-bold">28000</span>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <button onclick="calibrarLuz('con_luz')" class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition active:scale-95">
-                1. Medir con luz
-              </button>
-              <button onclick="calibrarLuz('sin_luz')" class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition active:scale-95">
-                2. Medir tapado
-              </button>
-            </div>
-            <p id="calibracion-info" class="text-[11px] text-slate-400">
-              Mové el deslizador debajo del umbral para ver cómo ECO se duerme.
-            </p>
-          </div>
-
-         <div class="bg-slate-900/75 rounded-xl p-4 border border-slate-800 flex items-center justify-between gap-3">
-            <div>
-              <p class="text-xs font-semibold text-slate-200">Giroscopio (MPU-6050 · 0x68)</p>
-              <p id="estado-mpu" class="text-[11px] text-emerald-400 mt-0.5">Estable · Sin sacudidas</p>
-            </div>
-            <button onclick="simularSacudida()" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-300 text-xs font-semibold transition active:scale-95 whitespace-nowrap">
-              Simular sacudida
-            </button>
-          </div>
-        </div>
+      <div class="eco-strip">
+        <span id="eventoEco">Esperando conexión con Eco</span>
+        <label class="check-inline">
+          <input type="checkbox" id="chkAutoLuz" checked onchange="cambiarAutoLuz()" />
+          Dormir cuando está oscuro
+        </label>
       </div>
 
-    <div class="lg:col-span-7 glass-card rounded-2xl p-5 flex flex-col h-[700px] lg:h-[820px]">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
-          <div>
-            <h2 class="text-base font-bold text-white">Chat con ECO</h2>
-            <p class="text-xs text-slate-400">Guía de estudio-Ollama Llama 3.2</p>
-          </div>
+      <div id="chatBox" class="chat-list">
+        <div class="empty-state">Preguntale a Eco lo que necesites entender.</div>
+      </div>
 
-          <div class="flex flex-wrap items-center gap-2">
-        
-            <button id="btn-modo-jueces" onclick="toggleModoJueces()" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 transition active:scale-95">
-              <span>Modo Jueces</span>
-              <span id="pill-jueces" class="px-2 py-0.5 rounded-md text-[10px] bg-slate-700 text-slate-300">OFF</span>
-            </button>
+      <form class="chat-form" onsubmit="enviarMensaje(event)">
+        <input id="inputChat" type="text" placeholder="Escribí tu pregunta..." autocomplete="off" />
+        <button id="btnEnviar" class="btn" type="submit">Enviar</button>
+      </form>
 
-            <button onclick="saludarJurado()" class="px-3 py-2 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/40 text-violet-200 text-xs font-semibold transition active:scale-95">
-              Saludar al Jurado
-            </button>
-
-            <button onclick="borrarHistorial()" class="px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold transition active:scale-95">
-              Borrar historial
-            </button>
-          </div>
-        </div>
-
-        <div id="chat-feed" class="flex-1 overflow-y-auto py-4 space-y-4 pr-1"></div>
-            <div class="pt-3 pb-2 border-t border-slate-800/80">
-          <div class="flex flex-wrap gap-1.5">
-            <button onclick="enviarPreguntaRapida('¿Cómo me explicás las fracciones?')" class="px-3 py-1.5 rounded-full bg-slate-800/90 hover:bg-cyan-500/20 border border-slate-700 hover:border-cyan-400/40 text-xs text-slate-300 hover:text-cyan-200 transition">
-            ¿Cómo me explicás las fracciones?
-            </button>
-            <button onclick="enviarPreguntaRapida('¿Cómo funcionás por dentro?')" class="px-3 py-1.5 rounded-full bg-slate-800/90 hover:bg-cyan-500/20 border border-slate-700 hover:border-cyan-400/40 text-xs text-slate-300 hover:text-cyan-200 transition">
-            ¿Cómo funcionás por dentro?
-            </button>
-            <button onclick="enviarPreguntaRapida('¿Quién te creó?')" class="px-3 py-1.5 rounded-full bg-slate-800/90 hover:bg-cyan-500/20 border border-slate-700 hover:border-cyan-400/40 text-xs text-slate-300 hover:text-cyan-200 transition">
-            ¿Quién te creó?
-            </button>
-          </div>
-        </div>
-
-        <form id="chat-form" onsubmit="manejarEnvioChat(event)" class="mt-2 flex gap-2">
-          <input
-            id="chat-input"
-            type="text"
-            autocomplete="off"
-            placeholder="Escribile una pregunta a ECO para estudiar..."
-            class="flex-1 bg-slate-900/90 border border-slate-700 focus:border-cyan-400 focus:outline-none rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500"
-          />
-          <button
-            type="submit"
-            class="px-5 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-bold text-sm transition active:scale-95 shadow-lg shadow-cyan-500/20"
-          >
-            Enviar
-          </button>
-        </form>
+      <div class="chat-footer">
+        <label class="check-inline">
+          <input type="checkbox" id="chkHablar" checked />
+          Que Eco responda (si está conectado)
+        </label>
       </div>
     </section>
 
-        <section id="view-funciona" class="tab-view hidden space-y-6">
-      <div class="glass-card rounded-2xl p-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-          <div>
-            <h2 class="text-xl font-extrabold text-white">fTu-ECO</h2>
-            <p class="text-sm text-slate-400 mt-1">
-              Tocá cada etapa o ejecutá la simulación para ver cómo viaja tu pregunta desde el botón hasta la voz de ECO.
-            </p>
-          </div>
-          <button id="btn-simular-flujo" onclick="simularRecorrido()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 via-violet-500 to-emerald-500 hover:brightness-110 text-slate-950 font-bold text-sm transition active:scale-95 shadow-lg shadow-cyan-500/20 whitespace-nowrap">
-         Simular
-          </button>
-        </div>
-
-        <div id="pipeline-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-stretch"></div>
-
-        <div id="etapa-detalle" class="mt-6 bg-slate-900/85 border border-cyan-500/25 rounded-2xl p-5 transition-all"></div>
+    <section id="calendario" class="block">
+      <div class="block-head">
+        <h2>Calendario</h2>
       </div>
-    </section>
+      <p class="hint">Anotá tus pruebas para que Eco sepa qué tenés que estudiar y te arme un plan para estudiar.</p>
 
- <section id="view-hardware" class="tab-view hidden space-y-6">
-
-      <div class="glass-card rounded-2xl p-6">
-        <div class="mb-5">
-          <h2 class="text-xl font-extrabold text-white"> Pines — Raspberry Pi Pico 2</h2>
-          <p class="text-sm text-slate-400 mt-1">
-           Elige un componente para ver sus conexiones
-          </p>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div class="lg:col-span-5 bg-slate-950/90 rounded-2xl p-4 border border-slate-800 flex flex-col items-center">
-            <svg id="pico-svg" viewBox="0 0 280 420" class="w-full max-w-[270px] h-auto">
-              <rect x="65" y="25" width="150" height="370" rx="12" fill="#064e3b" stroke="#10b981" stroke-width="2" />
-              <rect x="115" y="12" width="50" height="22" rx="4" fill="#94a3b8" stroke="#cbd5e1" stroke-width="1.5" />
-              <rect x="112" y="160" width="56" height="56" rx="6" fill="#0f172a" stroke="#34d399" stroke-width="1.5" />
-              <text x="140" y="185" text-anchor="middle" fill="#34d399" font-size="9" font-family="JetBrains Mono" font-weight="bold">RP2350</text>
-              <text x="140" y="199" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="Inter">Pico 2</text>
-              <rect x="128" y="88" width="24" height="16" rx="3" fill="#e2e8f0" />
-              <text x="140" y="116" text-anchor="middle" fill="#a7f3d0" font-size="7" font-family="JetBrains Mono">BOOTSEL</text>
-
-              <!-- Pines Izquierda -->
-              <g id="pin-GP4" class="pico-pin"><circle cx="80" cy="115" r="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5" /><text x="58" y="119" text-anchor="end" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">GP4</text></g>
-              <g id="pin-GP5" class="pico-pin"><circle cx="80" cy="140" r="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5" /><text x="58" y="144" text-anchor="end" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">GP5</text></g>
-              <g id="pin-GP10" class="pico-pin"><circle cx="80" cy="215" r="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5" /><text x="58" y="219" text-anchor="end" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">GP10</text></g>
-              <g id="pin-GP11" class="pico-pin"><circle cx="80" cy="240" r="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5" /><text x="58" y="244" text-anchor="end" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">GP11</text></g>
-              <g id="pin-GP12" class="pico-pin"><circle cx="80" cy="265" r="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5" /><text x="58" y="269" text-anchor="end" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">GP12</text></g>
-              <g id="pin-GP13" class="pico-pin"><circle cx="80" cy="295" r="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5" /><text x="58" y="299" text-anchor="end" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">GP13</text></g>
-              <g id="pin-GP14" class="pico-pin"><circle cx="80" cy="325" r="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5" /><text x="58" y="329" text-anchor="end" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">GP14</text></g>
-              <g id="pin-GP15" class="pico-pin"><circle cx="80" cy="355" r="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5" /><text x="58" y="359" text-anchor="end" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">GP15</text></g>
-
-              <g id="pin-VSYS" class="pico-pin"><circle cx="200" cy="70" r="6" fill="#1e293b" stroke="#f59e0b" stroke-width="1.5" /><text x="222" y="74" text-anchor="start" fill="#fbbf24" font-size="10" font-family="JetBrains Mono">VSYS</text></g>
-              <g id="pin-3V3" class="pico-pin"><circle cx="200" cy="115" r="6" fill="#1e293b" stroke="#ef4444" stroke-width="1.5" /><text x="222" y="119" text-anchor="start" fill="#f87171" font-size="10" font-family="JetBrains Mono">3V3</text></g>
-              <g id="pin-GND" class="pico-pin"><circle cx="200" cy="160" r="6" fill="#1e293b" stroke="#94a3b8" stroke-width="1.5" /><text x="222" y="164" text-anchor="start" fill="#cbd5e1" font-size="10" font-family="JetBrains Mono">GND</text></g>
-              <g id="pin-GP26" class="pico-pin"><circle cx="200" cy="230" r="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5" /><text x="222" y="234" text-anchor="start" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">GP26</text></g>
-            </svg>
-          </div>
-
-        
-          <div class="lg:col-span-7 flex flex-col gap-4">
-            <div id="componentes-lista" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
-            <div id="componente-detalle" class="bg-slate-900/85 border border-cyan-500/25 rounded-2xl p-4"></div>
-          </div>
-        </div>
+      <div class="cal-header">
+        <button class="btn btn-soft" type="button" onclick="cambiarMes(-1)">Anterior</button>
+        <span id="mesActual" class="cal-title"></span>
+        <button class="btn btn-soft" type="button" onclick="cambiarMes(1)">Siguiente</button>
       </div>
 
-      <div class="glass-card rounded-2xl p-6">
-        <h2 class="text-xl font-extrabold text-white mb-1">Cómo funciona el código <code class="text-cyan-300 font-mono text-lg">botonECO.py</code></h2>
-        <p class="text-sm text-slate-400 mb-5">
-          El archivo está dividido en dos partes que trabajan coordinadas por el cable USB.
-        </p>
+      <div class="cal-grid" id="calGrid"></div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <details open class="group bg-slate-900/75 border border-emerald-500/25 rounded-2xl p-4">
-            <summary class="cursor-pointer list-none flex items-center justify-between font-bold text-emerald-300 text-sm">
-              <span>1. Firmware en MicroPython (Pico 2)</span>
-              <span class="text-xs text-slate-400 group-open:rotate-180 transition-transform">▼</span>
-            </summary>
-            <ul class="mt-3 space-y-2.5 text-xs text-slate-300 leading-relaxed">
-              <li><strong class="text-white">Carga automática por Raw REPL:</strong> Al arrancar el script en la PC, el firmware en MicroPython se inyecta automáticamente en la Pico 2 por USB sin abrir ningún editor externo.</li>
-              <li><strong class="text-white">Dibujo en FrameBuffer (OLED):</strong> Dibuja las 10 caras, corazones, pelota y la animación Scooba en 128×64 píxeles; al hablar actualiza solo la franja de la boca para mantener la fluidez.</li>
-              <li><strong class="text-white">Recepción de bloques de 200 bytes:</strong> Recibe el audio PCM por USB, responde <code class="text-cyan-300">E:OK</code> para pedir el siguiente paquete y lo reproduce en el parlante I2S MAX98357A.</li>
-              <li><strong class="text-white">Lectura de sensores y botones:</strong> Controla los 3 botones físicos, detecta sacudidas con el MPU-6050 y envía lecturas periódicas del LDR.</li>
-            </ul>
-          </details>
-
-          <details open class="group bg-slate-900/75 border border-cyan-500/25 rounded-2xl p-4">
-            <summary class="cursor-pointer list-none flex items-center justify-between font-bold text-cyan-300 text-sm">
-              <span>2. Cerebro en Python (PC)</span>
-              <span class="text-xs text-slate-400 group-open:rotate-180 transition-transform">▼</span>
-            </summary>
-            <ul class="mt-3 space-y-2.5 text-xs text-slate-300 leading-relaxed">
-              <li><strong class="text-white">Hilo lector y cola de eventos:</strong> Un hilo en segundo plano escucha permanentemente los avisos de la Pico 2 y los ordena en una <code class="text-cyan-300">queue.Queue()</code> sin bloquear la interfaz.</li>
-              <li><strong class="text-white">Transcripción local (Faster-Whisper):</strong> Graba el micrófono interno mientras mantenés el botón azul y pasa tu voz a texto sin depender de la nube.</li>
-              <li><strong class="text-white">Ollama en formato JSON:</strong> Envía tu pregunta con el historial reciente, la hora, el clima y el estado de los sensores para recibir <code class="text-cyan-300">explicacion</code> y <code class="text-cyan-300">cara</code>.</li>
-              <li><strong class="text-white">Voz natural (Edge-TTS + PyAV):</strong> Convierte la respuesta en audio PCM 16 kHz mono y la transmite en paquetes hacia la Pico 2.</li>
-            </ul>
-          </details>
+      <form class="exam-form" onsubmit="agregarPrueba(event)">
+        <div class="field">
+          <label for="inpMateria">Materia</label>
+          <input id="inpMateria" type="text" placeholder="Por ejemplo: Historia" required />
         </div>
-      </div>
+        <div class="field">
+          <label for="inpFecha">Fecha de la prueba</label>
+          <input id="inpFecha" type="date" required />
+        </div>
+        <div class="field">
+          <label for="inpTemas">Temas</label>
+          <input id="inpTemas" type="text" placeholder="Escribí los temas o unidades" required />
+        </div>
+        <div>
+          <button class="btn" type="submit">Guardar prueba</button>
+        </div>
+      </form>
+
+      <div id="listaPruebas" class="exam-list"></div>
     </section>
   </main>
 
-  <footer class="border-t border-slate-800/80 py-4 text-center text-xs text-slate-500">
-    Tu-ECO · Proyecto de Robótica e IA creado por Carlo Catalini · Club STEAM VCP
-  </footer>
+  <script>
+    let historialActual = [];
+    let pruebasActuales = [];
+    let fechaVista = new Date();
+    let fechaSeleccionada = hoyISO();
+    let planesAbiertos = {};
+    let pensandoChat = false;
 
-   <script>
-    const API_BASE = "http://localhost:5000";
-    let conectadoBackend = false;
+    document.getElementById("inpFecha").value = fechaSeleccionada;
 
-    const appState = {
-      caraActual: "TIERNO",
-      animacionActiva: null, 
-      animPaso: 0,
-      hablando: false,
-      escuchando: false,
-      modoJueces: false,
-      oscuro: false,
-      lecturaLuz: 46000,
-      umbralLuz: 28000,
-      medicionConLuz: null,
-      medicionSinLuz: null,
-      nivelBoca: 0,
-      parpadeando: false,
-      ojoOffsetX: 0,
-      ojoOffsetY: 0,
-      tapsVerde: [],
-      clicksNegro: 0,
-      timerNegro: null,
-    };
-
-    const EXPRESIONES = [
-      "TIERNO", "FELIZ", "MOTIVADO", "PENSATIVO", "TRISTE",
-      "SORPRENDIDO", "CARINOSO", "ESCUCHANDO", "DORMIDO", "ASUSTADO"
-    ];
-
-    function cambiarPestana(id) {
-      document.querySelectorAll(".tab-view").forEach(v => v.classList.add("hidden"));
-      document.getElementById("view-" + id).classList.remove("hidden");
-
-      document.querySelectorAll(".tab-btn").forEach(btn => {
-        btn.classList.remove("bg-cyan-500/20", "text-cyan-300", "border-cyan-400/30");
-        btn.classList.add("text-slate-400", "border-transparent");
-      });
-      const active = document.getElementById("tab-btn-" + id);
-      active.classList.add("bg-cyan-500/20", "text-cyan-300", "border-cyan-400/30");
-      active.classList.remove("text-slate-400", "border-transparent");
+    function hoyISO() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
     }
 
-    let toastTimer = null;
-    function mostrarToast(msg) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.classList.remove("hidden");
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.add("hidden"), 3200);
+    function mostrarAviso(texto) {
+      const box = document.getElementById("aviso");
+      if (!texto) {
+        box.classList.remove("show");
+        box.textContent = "";
+        return;
+      }
+      box.textContent = texto;
+      box.classList.add("show");
+      clearTimeout(mostrarAviso._t);
+      mostrarAviso._t = setTimeout(() => box.classList.remove("show"), 6000);
     }
 
+    function diasRestantes(fechaStr) {
+      const hoy = new Date(hoyISO() + "T00:00:00");
+      const obj = new Date(fechaStr + "T00:00:00");
+      const diff = Math.round((obj - hoy) / 86400000);
+      if (diff < 0) return "Ya pasó";
+      if (diff === 0) return "Hoy";
+      if (diff === 1) return "Mañana";
+      return `Faltan ${diff} días`;
+    }
 
-    async function apiFetch(ruta, opciones = {}) {
+    function escaparHTML(txt) {
+      return (txt || "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    async function actualizarEstado() {
       try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 1800);
-        const res = await fetch(API_BASE + ruta, {
-          headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
-          ...opciones
-        });
-        clearTimeout(timeout);
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        actualizarEstadoConexion(true);
-        return await res.json();
-      } catch (e) {
-        actualizarEstadoConexion(false);
-        return null;
-      }
+        const r = await fetch("/api/estado");
+        const data = await r.json();
+
+        const dot = document.getElementById("dotEstado");
+        const txt = document.getElementById("textoEstado");
+        const btn = document.getElementById("btnConectar");
+
+        if (data.estado.conectado) {
+          dot.classList.add("on");
+          txt.textContent = `Conectado (${data.estado.puerto})`;
+          btn.textContent = "Guardar en Eco";
+        } else {
+          dot.classList.remove("on");
+          txt.textContent = "Desconectado";
+          btn.textContent = "Conectar Eco";
+        }
+
+        document.getElementById("eventoEco").textContent = data.estado.ultimo_evento;
+        document.getElementById("chkAutoLuz").checked = data.estado.auto_luz;
+
+        if (!pensandoChat && JSON.stringify(data.historial) !== JSON.stringify(historialActual)) {
+          historialActual = data.historial;
+          renderChat();
+        }
+        if (JSON.stringify(data.calendario) !== JSON.stringify(pruebasActuales)) {
+          pruebasActuales = data.calendario;
+          renderCalendario();
+          renderPruebas();
+        }
+      } catch (e) {}
     }
 
-    function actualizarEstadoConexion(online) {
-      conectadoBackend = online;
-      const pill = document.getElementById("status-pill");
-      const dot = document.getElementById("status-dot");
-      const text = document.getElementById("status-text");
-      if (online) {
-        pill.className = "flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border bg-emerald-500/10 border-emerald-400/30 text-emerald-300";
-        dot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
-        text.textContent = "Conectado a ECO (Flask)";
-      } else {
-        pill.className = "flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border bg-violet-500/10 border-violet-400/30 text-violet-200";
-        dot.className = "w-2 h-2 rounded-full bg-violet-400 animate-pulse";
-        text.textContent = "Modo Vista Previa Interactiva";
-      }
-    }
-
-    const canvas = document.getElementById("oled-canvas");
-    const ctx = canvas.getContext("2d");
-
-    function oledRRect(x, y, w, h, r, color = "#22d3ee") {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, h, r);
-      ctx.fill();
-    }
-
-    function oledCirc(cx, cy, r, color = "#22d3ee") {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    function oledArco(cx, cy, r, g = 3, arriba = false, color = "#22d3ee") {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = g;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, arriba ? Math.PI : 0, arriba ? 0 : Math.PI, false);
-      ctx.stroke();
-    }
-
-    function oledChispa(cx, cy, t = 2) {
-      ctx.fillStyle = "#e0f2fe";
-      ctx.fillRect(cx - t, cy, t * 2 + 1, 1);
-      ctx.fillRect(cx, cy - t, 1, t * 2 + 1);
-      ctx.fillRect(cx - 1, cy - 1, 3, 3);
-    }
-
-    function oledCorazon(cx, cy, grande = false) {
-      ctx.fillStyle = "#22d3ee";
-      const s = grande ? 1.2 : 0.85;
-      oledCirc(cx - 2.5 * s, cy - 1 * s, 2.5 * s, "#22d3ee");
-      oledCirc(cx + 2.5 * s, cy - 1 * s, 2.5 * s, "#22d3ee");
-      ctx.beginPath();
-      ctx.moveTo(cx - 5 * s, cy);
-      ctx.lineTo(cx + 5 * s, cy);
-      ctx.lineTo(cx, cy + 5.5 * s);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    function dibujarBocaHablando(nivel) {
-      ctx.fillStyle = "#02060f";
-      ctx.fillRect(54, 36, 20, 18);
-      if (nivel === 0) {
-        oledArco(64, 40, 6, 2, false);
-      } else if (nivel === 1) {
-        oledRRect(58, 41, 12, 6, 2);
-        ctx.fillStyle = "#02060f";
-        ctx.fillRect(60, 43, 8, 2);
-      } else if (nivel === 2) {
-        oledRRect(57, 39, 14, 10, 4);
-        oledRRect(60, 42, 8, 4, 1, "#02060f");
-      } else {
-        oledRRect(56, 38, 16, 13, 5);
-        oledRRect(59, 41, 10, 7, 3, "#02060f");
-      }
-    }
-
-    function dibujarAnimacionOLED() {
-      const p = appState.animPaso;
-      ctx.fillStyle = "#02060f";
-      ctx.fillRect(0, 0, 128, 64);
-
-      if (appState.animacionActiva === "CARINO") {
-        oledArco(40, 38, 13, 4, true);
-        oledArco(88, 38, 13, 4, true);
-        oledArco(64, 42, 7, 3, false);
-        ctx.fillStyle = "#34d399";
-        ctx.fillRect(22, 46, 8, 3);
-        ctx.fillRect(98, 46, 8, 3);
-        const g = p % 2 === 0;
-        oledCorazon(18, 22 - (p % 6) * 2, g);
-        oledCorazon(110, 22 - ((p + 3) % 6) * 2, !g);
-        oledCorazon(64, 16 - (p % 4) * 2, g);
-      } else if (appState.animacionActiva === "VOMITO") {
-        const sh = p % 2 === 0 ? -1 : 1;
-        // Ojos en X
-        ctx.strokeStyle = "#22d3ee";
-        ctx.lineWidth = 2.5;
-        [[36 + sh, 22], [92 + sh, 22]].forEach(([cx, cy]) => {
-          ctx.beginPath();
-          ctx.moveTo(cx - 6, cy - 6); ctx.lineTo(cx + 6, cy + 6);
-          ctx.moveTo(cx + 6, cy - 6); ctx.lineTo(cx - 6, cy + 6);
-          ctx.stroke();
-        });
-        oledRRect(53, 34, 22, 12, 4);
-        oledRRect(56, 37, 16, 6, 2, "#02060f");
-        const largo = Math.min(20, 6 + p * 2);
-        ctx.fillStyle = "#34d399";
-        ctx.fillRect(58, 42, 12, largo);
-        const ancho = Math.min(54, 14 + p * 4);
-        ctx.fillRect(64 - ancho / 2, 59, ancho, 4);
-      } else if (appState.animacionActiva === "PELOTA") {
-        const bx = 14 + (p * 9) % 100;
-        const by = 54 - Math.abs(Math.sin(p * 0.65) * 34);
-        oledRRect(14, 22, 18, 22, 5);
-        oledRRect(38, 22, 18, 22, 5);
-        const px = bx > 50 ? 4 : -2;
-        const py = by < 32 ? -3 : 3;
-        oledCirc(23 + px, 33 + py, 3, "#02060f");
-        oledCirc(47 + px, 33 + py, 3, "#02060f");
-        oledArco(35, 48, 5, 2, false);
-        oledCirc(bx, by, 4.5, "#e0f2fe");
-        ctx.fillStyle = "#22d3ee";
-        ctx.fillRect(0, 61, 128, 2);
-      } else if (appState.animacionActiva === "SCOOBA") {
-        const sw = [-8, -4, 0, 4, 8, 4, 0, -4][p % 8];
-        const by = [0, 3, 0, 3, 0, 3, 0, 3][p % 8];
-        const cx = 64 + sw;
-        oledCirc(cx, 25 + by, 13);
-        oledRRect(cx - 13, 31 + by, 26, 20, 7);
-        ctx.fillStyle = "#02060f";
-        ctx.fillRect(cx - 7, 21 + by, 3, 5);
-        ctx.fillRect(cx + 4, 21 + by, 3, 5);
-        oledChispa(18, p % 2 === 0 ? 18 : 28, 2);
-        oledChispa(110, p % 2 === 0 ? 28 : 18, 2);
-      }
-    }
-
-    function dibujarOLED() {
-      if (appState.animacionActiva) {
-        dibujarAnimacionOLED();
+    function renderChat() {
+      const box = document.getElementById("chatBox");
+      if (!historialActual.length && !pensandoChat) {
+        box.innerHTML = '<div class="empty-state">Todavía no hay mensajes. Preguntale a Eco lo que necesites entender.</div>';
         return;
       }
-
-      ctx.fillStyle = "#02060f";
-      ctx.fillRect(0, 0, 128, 64);
-
-      const nombre = appState.caraActual;
-      const ox = appState.ojoOffsetX;
-      const oy = appState.ojoOffsetY;
-
-      if (appState.parpadeando && !["DORMIDO", "FELIZ", "ASUSTADO"].includes(nombre)) {
-        ctx.fillStyle = "#22d3ee";
-        ctx.fillRect(22, 29, 28, 3);
-        ctx.fillRect(78, 29, 28, 3);
-        oledArco(64, 38, 7, 2.5, false);
-        return;
-      }
-
-      if (nombre === "FELIZ") {
-        oledArco(36, 35, 13, 4.5, true);
-        oledArco(92, 35, 13, 4.5, true);
-        oledArco(64, 38, 7, 3, false);
-        oledChispa(14, 14);
-        oledChispa(114, 14);
-      } else if (nombre === "MOTIVADO") {
-        oledRRect(20, 20, 34, 26, 7);
-        oledRRect(74, 20, 34, 26, 7);
-        ctx.fillStyle = "#02060f";
-        ctx.beginPath(); ctx.moveTo(20, 18); ctx.lineTo(54, 18); ctx.lineTo(54, 31); ctx.closePath(); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(74, 18); ctx.lineTo(108, 18); ctx.lineTo(74, 31); ctx.closePath(); ctx.fill();
-        oledChispa(15, 14, 2);
-        oledChispa(112, 12, 2);
-      } else if (nombre === "CARINOSO") {
-        oledRRect(24, 14, 28, 26, 8);
-        oledRRect(76, 14, 28, 26, 8);
-        oledArco(64, 38, 8, 3, false);
-        ctx.fillStyle = "#34d399";
-        ctx.fillRect(14, 46, 10, 3);
-        ctx.fillRect(104, 46, 10, 3);
-        oledChispa(112, 11);
-      } else if (nombre === "PENSATIVO") {
-        oledRRect(28, 12, 26, 26, 7);
-        oledRRect(80, 15, 26, 21, 7);
-        ctx.fillStyle = "#22d3ee";
-        ctx.fillRect(57, 46, 14, 3);
-        oledCirc(116, 10, 2.5);
-        oledCirc(111, 17, 1.5);
-      } else if (nombre === "TRISTE") {
-        oledRRect(22, 18, 28, 26, 7);
-        oledRRect(78, 18, 28, 26, 7);
-        ctx.fillStyle = "#02060f";
-        ctx.beginPath(); ctx.moveTo(22, 16); ctx.lineTo(50, 16); ctx.lineTo(22, 29); ctx.closePath(); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(78, 16); ctx.lineTo(106, 16); ctx.lineTo(106, 29); ctx.closePath(); ctx.fill();
-        oledArco(64, 50, 6, 2.5, true);
-      } else if (nombre === "SORPRENDIDO") {
-        oledRRect(22, 10, 28, 35, 9);
-        oledRRect(78, 10, 28, 35, 9);
-        oledCirc(64, 47, 6);
-        oledCirc(64, 47, 3, "#02060f");
-        oledChispa(12, 12);
-        oledChispa(116, 12);
-      } else if (nombre === "ESCUCHANDO") {
-        oledRRect(22, 22, 28, 24, 7);
-        ctx.fillStyle = "#22d3ee";
-        ctx.fillRect(24, 15, 24, 3);
-        oledRRect(76, 17, 30, 29, 8);
-        oledArco(91, 14, 12, 3, true);
-        oledCirc(64, 44, 3);
-      } else if (nombre === "DORMIDO") {
-        oledArco(36, 28, 12, 3, false);
-        oledArco(92, 28, 12, 3, false);
-        ctx.fillStyle = "#22d3ee";
-        ctx.fillRect(60, 44, 8, 2);
-        ctx.font = "bold 10px JetBrains Mono";
-        ctx.fillText("z", 102, 22);
-        ctx.font = "bold 12px JetBrains Mono";
-        ctx.fillText("Z", 112, 14);
-      } else if (nombre === "ASUSTADO") {
-        oledRRect(20, 14, 30, 32, 8);
-        oledCirc(35 + ox, 30 + oy, 6, "#02060f");
-        oledCirc(35 + ox, 30 + oy, 2, "#22d3ee");
-        oledRRect(78, 14, 30, 32, 8);
-        oledCirc(93 + ox, 30 + oy, 6, "#02060f");
-        oledCirc(93 + ox, 30 + oy, 2, "#22d3ee");
-        ctx.fillStyle = "#22d3ee";
-        [[56, 50], [60, 48], [64, 50], [68, 48]].forEach(([bx, by]) => ctx.fillRect(bx, by, 4, 3));
-        ctx.fillRect(115, 6, 3, 10);
-        ctx.fillRect(115, 19, 3, 3);
-      } else {
-        oledRRect(22, 16, 28, 29, 8);
-        oledRRect(78, 16, 28, 29, 8);
-        oledArco(64, 38, 7, 3, false);
-      }
-
-      if (appState.hablando) {
-        dibujarBocaHablando(appState.nivelBoca);
-      }
-    }
-
-    function cambiarExpresion(nombre, enviarAlServidor = true) {
-      appState.animacionActiva = null;
-      appState.caraActual = nombre;
-      document.getElementById("badge-expresion").textContent = nombre;
-      dibujarOLED();
-
-      document.querySelectorAll(".exp-pill").forEach(btn => {
-        if (btn.dataset.cara === nombre) {
-          btn.classList.add("bg-cyan-500/25", "border-cyan-400", "text-cyan-200");
-          btn.classList.remove("bg-slate-900/70", "border-slate-700", "text-slate-400");
-        } else {
-          btn.classList.remove("bg-cyan-500/25", "border-cyan-400", "text-cyan-200");
-          btn.classList.add("bg-slate-900/70", "border-slate-700", "text-slate-400");
-        }
-      });
-
-      if (enviarAlServidor) {
-        apiFetch("/api/cara", { method: "POST", body: JSON.stringify({ cara: nombre }) });
-      }
-    }
-
-    let animTimer = null;
-    function ejecutarAnimacion(tipo, pasosTotales, intervaloMs, etiqueta) {
-      clearInterval(animTimer);
-      appState.animacionActiva = tipo;
-      appState.animPaso = 0;
-      document.getElementById("badge-expresion").textContent = tipo;
-      document.getElementById("oled-subestado").textContent = etiqueta;
-      dibujarOLED();
-
-      animTimer = setInterval(() => {
-        appState.animPaso++;
-        if (appState.animPaso >= pasosTotales) {
-          clearInterval(animTimer);
-          appState.animacionActiva = null;
-          document.getElementById("oled-subestado").textContent = "En reposo";
-          cambiarExpresion(appState.oscuro ? "DORMIDO" : "TIERNO", false);
-          return;
-        }
-        dibujarOLED();
-      }, intervaloMs);
-    }
-
-    // Parpadeo sutil
-    setInterval(() => {
-      if (!appState.hablando && !appState.animacionActiva && !["DORMIDO", "ASUSTADO", "ESCUCHANDO"].includes(appState.caraActual)) {
-        appState.parpadeando = true;
-        dibujarOLED();
-        setTimeout(() => {
-          appState.parpadeando = false;
-          dibujarOLED();
-        }, 150);
-      }
-    }, 4200);
-
-   
-    let bocaTimer = null;
-    function animarHabla(duracionMs = 2800) {
-      appState.hablando = true;
-      document.getElementById("oled-subestado").textContent = "Hablando (4 niveles)...";
-      clearInterval(bocaTimer);
-      bocaTimer = setInterval(() => {
-        appState.nivelBoca = Math.floor(Math.random() * 4);
-        dibujarOLED();
-      }, 95);
-
-      setTimeout(() => {
-        clearInterval(bocaTimer);
-        appState.hablando = false;
-        appState.nivelBoca = 0;
-        document.getElementById("oled-subestado").textContent = "En reposo";
-        dibujarOLED();
-      }, duracionMs);
-    }
-
-    function initExpresionesGrid() {
-      const grid = document.getElementById("expresiones-grid");
-      EXPRESIONES.forEach(exp => {
-        const btn = document.createElement("button");
-        btn.className = "exp-pill px-2.5 py-1 rounded-lg border text-[11px] font-mono font-semibold transition active:scale-95 bg-slate-900/70 border-slate-700 text-slate-400 hover:text-white";
-        btn.dataset.cara = exp;
-        btn.textContent = exp;
-        btn.onclick = () => cambiarExpresion(exp, true);
-        grid.appendChild(btn);
-      });
-    }
-
-    function simularBotonAzul() {
-      appState.escuchando = !appState.escuchando;
-      const btn = document.getElementById("btn-fisico-azul");
-      if (appState.escuchando) {
-        btn.classList.add("ring-2", "ring-blue-400");
-        cambiarExpresion("ESCUCHANDO", true);
-        document.getElementById("oled-subestado").textContent = "Escuchando voz...";
-        mostrarToast("Botón Azul (GP13): ECO está escuchando. Tocá de nuevo para soltar.");
-      } else {
-        btn.classList.remove("ring-2", "ring-blue-400");
-        procesarPregunta("¿Cómo funcionás por dentro?");
-      }
-    }
-
-    function simularBotonVerde() {
-      const ahora = Date.now();
-      appState.tapsVerde = appState.tapsVerde.filter(t => ahora - t < 4500);
-      appState.tapsVerde.push(ahora);
-      document.getElementById("contador-carinos").textContent = `Cariños: ${appState.tapsVerde.length}/5`;
-
-      if (appState.tapsVerde.length >= 5) {
-        appState.tapsVerde = [];
-        document.getElementById("contador-carinos").textContent = "Cariños: 0/5";
-        mostrarToast("¡5 cariños seguidos! ECO se empalagó.");
-        ejecutarAnimacion("VOMITO", 16, 130, "Animación: Empalago");
-      } else {
-        ejecutarAnimacion("CARINO", 12, 160, "Animación: Cariños ♥");
-      }
-    }
-
-    function simularBotonNegro() {
-      appState.clicksNegro++;
-      if (appState.clicksNegro >= 2) {
-        clearTimeout(appState.timerNegro);
-        appState.clicksNegro = 0;
-        mostrarToast("Doble toque en Botón Negro (GP15): ¡Animación Scooba!");
-        ejecutarAnimacion("SCOOBA", 18, 150, "Animación: Scooba");
-      } else {
-        appState.timerNegro = setTimeout(() => {
-          appState.clicksNegro = 0;
-          mostrarToast("1 toque en Botón Negro (GP15): ¡Juego de la pelota!");
-          ejecutarAnimacion("PELOTA", 18, 130, "Animación: Pelota");
-        }, 280);
-      }
-    }
-
-    function onCambiarSliderLuz(valor) {
-      appState.lecturaLuz = parseInt(valor, 10);
-      evaluarEstadoLuz();
-    }
-
-    function evaluarEstadoLuz() {
-      document.getElementById("valor-luz-txt").textContent = appState.lecturaLuz;
-      document.getElementById("umbral-luz-txt").textContent = appState.umbralLuz;
-
-      const estaOscuro = appState.lecturaLuz < appState.umbralLuz;
-      const cambio = estaOscuro !== appState.oscuro;
-      appState.oscuro = estaOscuro;
-
-      const badge = document.getElementById("badge-luz");
-      if (estaOscuro) {
-        badge.textContent = "Dormido";
-        badge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30";
-        if (cambio && !appState.hablando) {
-          cambiarExpresion("DORMIDO", true);
-          document.getElementById("oled-subestado").textContent = "Poca luz · Durmiendo";
-        }
-      } else {
-        badge.textContent = "Despierto";
-        badge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30";
-        if (cambio && !appState.hablando) {
-          cambiarExpresion("TIERNO", true);
-          document.getElementById("oled-subestado").textContent = "En reposo";
-        }
-      }
-    }
-
-    function calibrarLuz(paso) {
-      if (paso === "con_luz") {
-        appState.medicionConLuz = appState.lecturaLuz;
-        document.getElementById("calibracion-info").textContent = `Con luz medido: ${appState.medicionConLuz}. Ahora bajá el deslizador (tapá el LDR) y tocá el paso 2.`;
-        mostrarToast("Paso 1 listo: lectura con luz guardada.");
-      } else {
-        appState.medicionSinLuz = appState.lecturaLuz;
-        const conLuz = appState.medicionConLuz ?? 48000;
-        appState.umbralLuz = Math.round((conLuz + appState.medicionSinLuz) / 2);
-        document.getElementById("calibracion-info").textContent = `¡Calibrado! Nuevo umbral calculado: ${appState.umbralLuz}.`;
-        mostrarToast("Sensor de luz calibrado. Umbral: " + appState.umbralLuz);
-        evaluarEstadoLuz();
-      }
-      apiFetch("/api/calibrar", { method: "POST", body: JSON.stringify({ paso, valor: appState.lecturaLuz }) });
-    }
-
-    function simularSacudida() {
-      const caraPrevia = appState.oscuro ? "DORMIDO" : "TIERNO";
-      document.getElementById("estado-mpu").textContent = "¡Sacudida detectada! (3.5 s)";
-      document.getElementById("estado-mpu").className = "text-[11px] text-rose-400 mt-0.5 font-semibold";
-      cambiarExpresion("ASUSTADO", true);
-      document.getElementById("oled-subestado").textContent = "¡Asustado!";
-
-      let pasos = 0;
-      const moverOjos = setInterval(() => {
-        appState.ojoOffsetX = Math.floor(Math.random() * 9) - 4;
-        appState.ojoOffsetY = Math.floor(Math.random() * 9) - 4;
-        dibujarOLED();
-        pasos++;
-        if (pasos >= 17) {
-          clearInterval(moverOjos);
-          appState.ojoOffsetX = 0;
-          appState.ojoOffsetY = 0;
-          document.getElementById("estado-mpu").textContent = "Estable · Sin sacudidas";
-          document.getElementById("estado-mpu").className = "text-[11px] text-emerald-400 mt-0.5";
-          document.getElementById("oled-subestado").textContent = "En reposo";
-          cambiarExpresion(caraPrevia, false);
-        }
-      }, 200);
-    }
-
-
-    function escapeHTML(str) {
-      return str.replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-    }
-
-    function agregarMensajeChat(autor, texto, emocion = null) {
-      const feed = document.getElementById("chat-feed");
-      const wrapper = document.createElement("div");
-      wrapper.className = autor === "usuario" ? "flex justify-end" : "flex justify-start";
-
-      if (autor === "usuario") {
-        wrapper.innerHTML = `
-          <div class="max-w-[82%] bg-cyan-500/20 border border-cyan-400/35 text-cyan-50 rounded-2xl rounded-br-sm px-4 py-2.5 text-sm leading-relaxed">
-            ${escapeHTML(texto)}
-          </div>
-        `;
-      } else {
-        const badge = emocion
-          ? `<span class="inline-block mb-1.5 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-mono text-[10px] font-bold">[${escapeHTML(emocion)}]</span>`
-          : "";
-        wrapper.innerHTML = `
-          <div class="max-w-[86%] bg-slate-900/90 border border-slate-700/80 text-slate-100 rounded-2xl rounded-bl-sm px-4 py-3 text-sm leading-relaxed shadow-md">
-            <div>${badge}</div>
-            <p>${escapeHTML(texto)}</p>
-          </div>
-        `;
-      }
-      feed.appendChild(wrapper);
-      feed.scrollTop = feed.scrollHeight;
-    }
-
-    function respuestaSimulada(pregunta) {
-      const p = pregunta.toLowerCase();
-
-      if (appState.modoJueces) {
-        return {
-          respuesta: "Desde el punto de vista técnico, combino una Raspberry Pi Pico 2 en MicroPython con un cerebro en Python sobre la PC. La voz se transcribe localmente con Faster-Whisper, Ollama con Llama 3.2 devuelve un JSON estructurado con texto y emoción, y el audio PCM a 16 kHz viaja por USB en paquetes de 200 bytes con control E:OK hacia el amplificador I2S MAX98357A.",
-          cara: "MOTIVADO"
-        };
-      }
-      if (p.includes("fraccion")) {
-        return {
-          respuesta: "Bárbaro, vamos paso a paso. Imaginá una pizza cortada en 8 porciones iguales: el número de abajo (denominador) dice en cuántas partes se cortó, y el de arriba (numerador) cuántas agarraste. Si comés 3 porciones, ¿cómo escribirías esa fracción?",
-          cara: "PENSATIVO"
-        };
-      }
-      if (p.includes("creó") || p.includes("creo") || p.includes("carlo")) {
-        return {
-          respuesta: "¡Me creó Carlo Catalini en el Club STEAM VCP! Él diseñó mis conexiones con la Raspberry Pi Pico 2 y programó mi cerebro para que pueda ayudarte a entender cada tema sin hacerte la tarea completa.",
-          cara: "FELIZ"
-        };
-      }
-      if (p.includes("funcionás") || p.includes("funcionas") || p.includes("dentro")) {
-        return {
-          respuesta: "Trabajo en dos partes: la compu escucha tu voz con Faster-Whisper, piensa la respuesta con Ollama (Llama 3.2) y la pasa a voz con Edge-TTS; mientras tanto, mi Raspberry Pi Pico 2 reproduce el audio por I2S y mueve la boca en la pantalla OLED.",
-          cara: "MOTIVADO"
-        };
-      }
-      return {
-        respuesta: "¡Qué buena consulta! Para que lo aprendas bien, arranquemos por la idea principal y lo vamos armando juntos paso a paso. ¿Qué parte te gustaría repasar primero?",
-        cara: "TIERNO"
-      };
-    }
-
-    async function procesarPregunta(texto) {
-      if (!texto.trim()) return;
-      agregarMensajeChat("usuario", texto);
-      cambiarExpresion("PENSATIVO", false);
-      document.getElementById("oled-subestado").textContent = "Pensando...";
-
-      const res = await apiFetch("/api/chat", {
-        method: "POST",
-        body: JSON.stringify({ mensaje: texto, modo_jueces: appState.modoJueces })
-      });
-
-      if (res && res.respuesta) {
-        const cara = res.cara || "TIERNO";
-        agregarMensajeChat("eco", res.respuesta, cara);
-        cambiarExpresion(cara, false);
-        animarHabla(Math.min(4500, Math.max(1800, res.respuesta.length * 30)));
-      } else {
-        setTimeout(() => {
-          const sim = respuestaSimulada(texto);
-          agregarMensajeChat("eco", sim.respuesta, sim.cara);
-          cambiarExpresion(sim.cara, false);
-          animarHabla(3000);
-        }, 500);
-      }
-    }
-
-    function manejarEnvioChat(e) {
-      e.preventDefault();
-      const input = document.getElementById("chat-input");
-      const texto = input.value.trim();
-      if (!texto) return;
-      input.value = "";
-      procesarPregunta(texto);
-    }
-
-    function enviarPreguntaRapida(texto) {
-      procesarPregunta(texto);
-    }
-
-    function toggleModoJueces() {
-      appState.modoJueces = !appState.modoJueces;
-      const pill = document.getElementById("pill-jueces");
-      if (appState.modoJueces) {
-        pill.textContent = "ON";
-        pill.className = "px-2 py-0.5 rounded-md text-[10px] bg-violet-400 text-slate-950 font-bold";
-        mostrarToast("Modo Jueces activado: respuestas con detalle técnico.");
-      } else {
-        pill.textContent = "OFF";
-        pill.className = "px-2 py-0.5 rounded-md text-[10px] bg-slate-700 text-slate-300";
-        mostrarToast("Modo Jueces desactivado: modo coach de estudio.");
-      }
-      apiFetch("/api/accion", { method: "POST", body: JSON.stringify({ accion: "jueces", activo: appState.modoJueces }) });
-    }
-
-    function saludarJurado() {
-      const saludo = "¡Hola jurado! Qué alegría conocerlos. Me llamo Eco, soy un asistente de estudio y compañero interactivo creado por Carlo Catalini en el Club STEAM VCP. Funciono con una Raspberry Pi Pico 2, sensores de luz y movimiento, pantalla OLED con expresiones animadas y voz en tiempo real. Estoy listo para responder sus preguntas.";
-      agregarMensajeChat("eco", saludo, "FELIZ");
-      cambiarExpresion("FELIZ", false);
-      animarHabla(3600);
-      apiFetch("/api/accion", { method: "POST", body: JSON.stringify({ accion: "saludar" }) });
-    }
-
-    function borrarHistorial() {
-      document.getElementById("chat-feed").innerHTML = "";
-      agregarMensajeChat("eco", "¡Historial borrado! Cuando quieras seguimos estudiando.", "TIERNO");
-      apiFetch("/api/accion", { method: "POST", body: JSON.stringify({ accion: "borrar" }) });
-    }
-
-    const ETAPAS = [
-      {
-        num: "01",
-        titulo: "Entrada física",
-        sub: "Botón Azul + Micrófono",
-        tech: "GP13 + sounddevice (16 kHz)",
-        queHace: "Al mantener apretado el botón azul (GP13), la Pico 2 envía E:BTN1_DOWN por USB y la PC graba tu voz con el micrófono interno.",
-        ejemplo: "Evento USB → E:BTN1_DOWN | Grabando audio float32 a 16 kHz..."
-      },
-      {
-        num: "02",
-        titulo: "Transcripción local",
-        sub: "Faster-Whisper",
-        tech: "Whisper base (CPU int8)",
-        queHace: "Cuando soltás el botón (E:BTN1_UP), Faster-Whisper convierte tu voz en texto en español localmente, sin depender de la nube.",
-        ejemplo: "Texto transcrito → \"¿Cómo me explicás las fracciones?\""
-      },
-      {
-        num: "03",
-        titulo: "Contexto y memoria",
-        sub: "Historial + Sensores",
-        tech: "historial_eco.json + Clima + LDR/MPU",
-        queHace: "Suma los últimos 6 mensajes guardados, la fecha y hora, el clima de Villa Carlos Paz y el estado actual de luz y movimiento.",
-        ejemplo: "Contexto → Luz: hay luz | Sacudida: no | Clima: 24 °C despejado"
-      },
-      {
-        num: "04",
-        titulo: "Cerebro IA",
-        sub: "Ollama · Llama 3.2",
-        tech: "llama3.2:3b (JSON estructurado)",
-        queHace: "Ollama procesa la pregunta y devuelve un JSON estricto con dos campos: la explicación pedagógica y la cara que debe mostrar ECO.",
-        ejemplo: "{\"explicacion\": \"Imaginá una pizza en 8 porciones...\", \"cara\": \"PENSATIVO\"}"
-      },
-      {
-        num: "05",
-        titulo: "Síntesis de voz",
-        sub: "Edge-TTS + PyAV",
-        tech: "es-AR-TomasNeural → PCM 16 kHz mono",
-        queHace: "Genera la voz natural en español argentino y PyAV la convierte a audio PCM sin compresión (16-bit mono, 16 kHz).",
-        ejemplo: "Audio listo → 96.400 bytes PCM listos para enviar por serie"
-      },
-      {
-        num: "06",
-        titulo: "Cuerpo en Pico 2",
-        sub: "USB 200 B + I2S + OLED",
-        tech: "Handshake E:OK + MAX98357A + SSD1306",
-        queHace: "La PC manda bloques de 200 bytes; la Pico 2 responde E:OK, reproduce por el parlante I2S y sincroniza la boca en 4 niveles en el OLED.",
-        ejemplo: "PC → HABLAR:96400 | Pico → E:OK → Parlante I2S + Boca OLED"
-      }
-    ];
-
-    function initPipeline() {
-      const container = document.getElementById("pipeline-container");
-      container.innerHTML = "";
-      ETAPAS.forEach((etapa, idx) => {
-        const card = document.createElement("button");
-        card.id = "etapa-card-" + idx;
-        card.onclick = () => seleccionarEtapa(idx);
-        card.className = "etapa-card text-left p-4 rounded-2xl bg-slate-900/80 border border-slate-700/80 hover:border-cyan-400/60 transition-all flex flex-col justify-between gap-2";
-        card.innerHTML = `
-          <div class="flex items-center justify-between">
-            <span class="font-mono text-xs font-bold text-cyan-400">${etapa.num}</span>
-            <span class="w-2 h-2 rounded-full bg-slate-600 etapa-dot"></span>
-          </div>
-          <div>
-            <h3 class="text-sm font-bold text-white leading-snug">${etapa.titulo}</h3>
-            <p class="text-[11px] text-slate-400 mt-0.5">${etapa.sub}</p>
-          </div>
-          <div class="h-1 w-full rounded-full bg-slate-800 overflow-hidden mt-1">
-            <div class="etapa-bar h-full w-0 transition-all duration-300"></div>
-          </div>
-        `;
-        container.appendChild(card);
-      });
-      seleccionarEtapa(0);
-    }
-
-    function seleccionarEtapa(idx) {
-      document.querySelectorAll(".etapa-card").forEach((c, i) => {
-        const dot = c.querySelector(".etapa-dot");
-        const bar = c.querySelector(".etapa-bar");
-        if (i === idx) {
-          c.classList.add("border-cyan-400", "bg-cyan-500/10", "shadow-lg", "shadow-cyan-500/10");
-          c.classList.remove("border-slate-700/80", "bg-slate-900/80");
-          dot.className = "w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse etapa-dot";
-          bar.className = "etapa-bar h-full w-full flow-line-active";
-        } else {
-          c.classList.remove("border-cyan-400", "bg-cyan-500/10", "shadow-lg", "shadow-cyan-500/10");
-          c.classList.add("border-slate-700/80", "bg-slate-900/80");
-          dot.className = "w-2 h-2 rounded-full bg-slate-600 etapa-dot";
-          bar.className = "etapa-bar h-full w-0";
-        }
-      });
-
-      const e = ETAPAS[idx];
-      document.getElementById("etapa-detalle").innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <h3 class="text-lg font-extrabold text-white">${e.num}. ${e.titulo}</h3>
-          <span class="px-3 py-1 rounded-full bg-violet-500/15 border border-violet-400/35 text-violet-200 font-mono text-xs font-semibold">${e.tech}</span>
+      let html = historialActual.map(m => `
+        <div class="msg ${m.role}">
+          ${escaparHTML(m.content)}
+          <div class="msg-meta">${m.role === "user" ? "Vos" : "Eco"}${m.hora ? " · " + m.hora : ""}</div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-          <div class="bg-slate-950/65 rounded-xl p-4 border border-slate-800">
-            <p class="text-xs font-bold uppercase tracking-wider text-cyan-400 mb-1.5">Qué pasa en esta etapa</p>
-            <p class="text-slate-200 leading-relaxed">${e.queHace}</p>
-          </div>
-          <div class="bg-slate-950/65 rounded-xl p-4 border border-slate-800">
-            <p class="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-1.5">Datos reales en tránsito</p>
-            <p class="font-mono text-xs text-emerald-200 bg-slate-900/90 p-3 rounded-lg border border-emerald-500/20 break-words">${escapeHTML(e.ejemplo)}</p>
-          </div>
-        </div>
-      `;
-    }
-
-    let simulando = false;
-    function simularRecorrido() {
-      if (simulando) return;
-      simulando = true;
-      const btn = document.getElementById("btn-simular-flujo");
-      btn.textContent = "Simulando recorrido...";
-      let paso = 0;
-      seleccionarEtapa(0);
-      const timer = setInterval(() => {
-        paso++;
-        if (paso >= ETAPAS.length) {
-          clearInterval(timer);
-          simulando = false;
-          btn.textContent = "▶ Simular recorrido paso a paso";
-          mostrarToast("¡Recorrido completo! Así funciona la arquitectura híbrida de Tu-ECO.");
-          return;
-        }
-        seleccionarEtapa(paso);
-      }, 1300);
-    }
-
-    const COMPONENTES_HW = [
-      {
-        nombre: "Pantalla OLED SSD1306",
-        protocolo: "I2C (0x3C)",
-        pines: ["GP4", "GP5", "3V3", "GND"],
-        rol: "Pantalla de 128×64 píxeles que muestra las 10 caras, animaciones interactivas y la boca sincronizada al hablar.",
-        tabla: [["SDA", "GP4"], ["SCL", "GP5"], ["VCC", "3V3"], ["GND", "GND"]]
-      },
-      {
-        nombre: "Giroscopio MPU-6050",
-        protocolo: "I2C (0x68)",
-        pines: ["GP4", "GP5", "3V3", "GND"],
-        rol: "Detecta sacudidas bruscas e inclinación para activar la cara de susto con pupilas móviles.",
-        tabla: [["SDA", "GP4 (bus I2C compartido)"], ["SCL", "GP5 (bus I2C compartido)"], ["VCC", "3V3"], ["GND", "GND"]]
-      },
-      {
-        nombre: "Amplificador MAX98357A",
-        protocolo: "I2S Audio",
-        pines: ["GP10", "GP11", "GP12", "VSYS", "GND"],
-        rol: "Amplificador digital I2S conectado al parlante para reproducir la voz de ECO y los tonos de feedback.",
-        tabla: [["BCLK", "GP10"], ["LRC", "GP11"], ["DIN", "GP12"], ["VIN / GND", "VSYS / GND"]]
-      },
-      {
-        nombre: "Sensor de Luz (LDR)",
-        protocolo: "ADC Analógico",
-        pines: ["GP26", "3V3", "GND"],
-        rol: "Mide la luz del ambiente para que ECO se duerma automáticamente cuando está oscuro.",
-        tabla: [["AO (Salida analógica)", "GP26"], ["VCC", "3V3"], ["GND", "GND"]]
-      },
-      {
-        nombre: "Botones Físicos (×3)",
-        protocolo: "Entrada Digital",
-        pines: ["GP13", "GP14", "GP15", "GND"],
-        rol: "Azul para hablar (GP13), Verde para cariños (GP14) y Negro para pelota o animación Scooba (GP15).",
-        tabla: [["Botón Azul (Hablar)", "GP13"], ["Botón Verde (Cariños)", "GP14"], ["Botón Negro (Pelota / Scooba)", "GP15"], ["Común", "GND"]]
-      }
-    ];
-
-    function initHardware() {
-      const lista = document.getElementById("componentes-lista");
-      lista.innerHTML = "";
-      COMPONENTES_HW.forEach((comp, idx) => {
-        const btn = document.createElement("button");
-        btn.onclick = () => seleccionarComponente(idx);
-        btn.className = "hw-btn text-left p-3.5 rounded-xl bg-slate-900/80 border border-slate-700/80 hover:border-cyan-400/50 transition";
-        btn.innerHTML = `
-          <p class="text-sm font-bold text-white">${comp.nombre}</p>
-          <p class="text-[11px] text-cyan-300 font-mono mt-0.5">${comp.protocolo}</p>
-        `;
-        lista.appendChild(btn);
-      });
-      seleccionarComponente(0);
-    }
-
-    function seleccionarComponente(idx) {
-      const comp = COMPONENTES_HW[idx];
-      document.querySelectorAll(".hw-btn").forEach((b, i) => {
-        if (i === idx) {
-          b.classList.add("border-cyan-400", "bg-cyan-500/15");
-          b.classList.remove("border-slate-700/80", "bg-slate-900/80");
-        } else {
-          b.classList.remove("border-cyan-400", "bg-cyan-500/15");
-          b.classList.add("border-slate-700/80", "bg-slate-900/80");
-        }
-      });
-
-      document.querySelectorAll(".pico-pin").forEach(pinEl => {
-        const pinName = pinEl.id.replace("pin-", "");
-        const circle = pinEl.querySelector("circle");
-        const text = pinEl.querySelector("text");
-        if (comp.pines.includes(pinName)) {
-          circle.setAttribute("fill", "#22d3ee");
-          circle.setAttribute("stroke", "#ffffff");
-          circle.setAttribute("r", "7.5");
-          text.setAttribute("fill", "#22d3ee");
-          text.setAttribute("font-weight", "bold");
-        } else {
-          circle.setAttribute("fill", "#1e293b");
-          circle.setAttribute("stroke", "#64748b");
-          circle.setAttribute("r", "6");
-          text.setAttribute("fill", "#64748b");
-          text.setAttribute("font-weight", "normal");
-        }
-      });
-
-      const filas = comp.tabla.map(([orig, dest]) => `
-        <tr class="border-t border-slate-800">
-          <td class="py-2 text-slate-300 font-medium">${orig}</td>
-          <td class="py-2 text-cyan-300 font-mono text-right">${dest}</td>
-        </tr>
       `).join("");
 
-      document.getElementById("componente-detalle").innerHTML = `
-        <div class="flex items-center justify-between mb-2">
-          <h3 class="text-base font-bold text-white">${comp.nombre}</h3>
-          <span class="px-2.5 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-mono text-xs">${comp.protocolo}</span>
-        </div>
-        <p class="text-xs text-slate-300 leading-relaxed mb-3">${comp.rol}</p>
-        <table class="w-full text-xs">
-          <thead>
-            <tr class="text-slate-500 text-left">
-              <th class="pb-1.5 font-semibold">Pin del módulo</th>
-              <th class="pb-1.5 font-semibold text-right">Pin en Pico 2</th>
-            </tr>
-          </thead>
-          <tbody>${filas}</tbody>
-        </table>
-      `;
+      if (pensandoChat) {
+        html += '<div class="msg assistant">Pensando respuesta...</div>';
+      }
+      box.innerHTML = html;
+      box.scrollTop = box.scrollHeight;
     }
 
-    window.addEventListener("DOMContentLoaded", () => {
-      initExpresionesGrid();
-      cambiarExpresion("TIERNO", false);
-      evaluarEstadoLuz();
-      initPipeline();
-      initHardware();
+    async function enviarMensaje(e) {
+      e.preventDefault();
+      const inp = document.getElementById("inputChat");
+      const btn = document.getElementById("btnEnviar");
+      const mensaje = inp.value.trim();
+      if (!mensaje || pensandoChat) return;
 
-      agregarMensajeChat(
-        "eco",
-        "¡Hola! Soy ECO, tu asistente de estudio creado por Carlo. Podés escribirme acá, probar mis 3 botones físicos y sensores, o recorrer las pestañas de arriba para ver cómo funciono por dentro.",
-        "FELIZ"
-      );
+      inp.value = "";
+      pensandoChat = true;
+      btn.disabled = true;
+      historialActual = [...historialActual, { role: "user", content: mensaje, hora: "" }];
+      renderChat();
 
-      apiFetch("/api/estado");
-    });
+      try {
+        const r = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mensaje,
+            hablar: document.getElementById("chkHablar").checked
+          })
+        });
+        const data = await r.json();
+        if (!data.ok) mostrarAviso(data.error);
+      } catch (err) {
+        mostrarAviso("No pude enviar la pregunta. Revisá que web_eco.py esté corriendo.");
+      } finally {
+        pensandoChat = false;
+        btn.disabled = false;
+        await actualizarEstado();
+      }
+    }
+
+    async function conectarEco() {
+      const btn = document.getElementById("btnConectar");
+      btn.disabled = true;
+      btn.textContent = "Conectando...";
+      try {
+        const r = await fetch("/api/conectar", { method: "POST" });
+        const data = await r.json();
+        if (!data.ok) {
+          mostrarAviso(data.error);
+        } else {
+          mostrarAviso("Eco conectado y guardado. Ya podés usarlo también con batería.");
+        }
+        await actualizarEstado();
+      } catch (err) {
+        mostrarAviso("No pude comunicarme con el programa local.");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function cambiarAutoLuz() {
+      const activo = document.getElementById("chkAutoLuz").checked;
+      await fetch("/api/auto_luz", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activo })
+      });
+    }
+
+    async function borrarHistorial() {
+      await fetch("/api/historial/borrar", { method: "POST" });
+      await actualizarEstado();
+    }
+
+    function cambiarMes(delta) {
+      fechaVista.setMonth(fechaVista.getMonth() + delta);
+      renderCalendario();
+    }
+
+    function renderCalendario() {
+      const grid = document.getElementById("calGrid");
+      const year = fechaVista.getFullYear();
+      const month = fechaVista.getMonth();
+      const titulo = fechaVista.toLocaleDateString("es-AR", { month: "long", year: "numeric" });
+      document.getElementById("mesActual").textContent = titulo;
+
+      const diasSemana = ["Lu", "Ma", "Mi", "Ju", "Vi", "Sa", "Do"];
+      let html = diasSemana.map(d => `<div class="cal-weekday">${d}</div>`).join("");
+
+      const primerDia = new Date(year, month, 1).getDay();
+      const offset = primerDia === 0 ? 6 : primerDia - 1; // arranca la semana en lunes
+      const totalDias = new Date(year, month + 1, 0).getDate();
+      const fechasPruebas = new Set(pruebasActuales.map(p => p.fecha));
+      const hoy = hoyISO();
+
+      for (let i = 0; i < offset; i++) {
+        html += '<div class="cal-day empty"></div>';
+      }
+
+      for (let d = 1; d <= totalDias; d++) {
+        const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+        const clases = ["cal-day"];
+        if (iso === hoy) clases.push("today");
+        if (iso === fechaSeleccionada) clases.push("selected");
+        if (fechasPruebas.has(iso)) clases.push("has-exam");
+        html += `<div class="${clases.join(" ")}" onclick="seleccionarDia('${iso}')">${d}</div>`;
+      }
+      grid.innerHTML = html;
+    }
+
+    function seleccionarDia(iso) {
+      fechaSeleccionada = iso;
+      document.getElementById("inpFecha").value = iso;
+      renderCalendario();
+    }
+
+    async function agregarPrueba(e) {
+      e.preventDefault();
+      const materia = document.getElementById("inpMateria").value.trim();
+      const temas = document.getElementById("inpTemas").value.trim();
+      const fecha = document.getElementById("inpFecha").value;
+
+      const r = await fetch("/api/calendario", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ materia, temas, fecha })
+      });
+      const data = await r.json();
+      if (!data.ok) {
+        mostrarAviso(data.error);
+        return;
+      }
+      document.getElementById("inpMateria").value = "";
+      document.getElementById("inpTemas").value = "";
+      await actualizarEstado();
+    }
+
+    async function borrarPrueba(id) {
+      await fetch(`/api/calendario/${id}`, { method: "DELETE" });
+      delete planesAbiertos[id];
+      await actualizarEstado();
+    }
+
+    async function armarPlan(id, btn) {
+      btn.disabled = true;
+      btn.textContent = "Armando plan...";
+      try {
+        const r = await fetch(`/api/calendario/${id}/plan`, { method: "POST" });
+        const data = await r.json();
+        if (!data.ok) {
+          mostrarAviso(data.error);
+        } else {
+          planesAbiertos[id] = true;
+          await actualizarEstado();
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function alternarPlan(id) {
+      planesAbiertos[id] = !planesAbiertos[id];
+      renderPruebas();
+    }
+
+    function renderPruebas() {
+      const lista = document.getElementById("listaPruebas");
+      if (!pruebasActuales.length) {
+        lista.innerHTML = '<div class="empty-state">No tenés pruebas cargadas todavía.</div>';
+        return;
+      }
+      lista.innerHTML = pruebasActuales.map(p => {
+        const tienePlan = Boolean(p.plan);
+        const abierto = Boolean(planesAbiertos[p.id]);
+        return `
+          <div class="exam-item">
+            <div class="exam-top">
+              <span class="exam-title">${escaparHTML(p.materia)}</span>
+              <span class="exam-date">${p.fecha} · ${diasRestantes(p.fecha)}</span>
+            </div>
+            <div class="exam-topics">${escaparHTML(p.temas)}</div>
+            <div class="exam-actions">
+              <button class="btn" onclick="armarPlan('${p.id}', this)">
+                ${tienePlan ? "Rehacer plan" : "Armar plan de estudio"}
+              </button>
+              ${tienePlan ? `<button class="btn btn-soft" onclick="alternarPlan('${p.id}')">${abierto ? "Ocultar plan" : "Ver plan"}</button>` : ""}
+              <button class="btn btn-quiet" onclick="borrarPrueba('${p.id}')">Borrar</button>
+            </div>
+            ${tienePlan && abierto ? `<div class="plan-box">${escaparHTML(p.plan)}</div>` : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    renderCalendario();
+    renderPruebas();
+    actualizarEstado();
+    setInterval(actualizarEstado, 2500);
   </script>
 </body>
 </html>
-
